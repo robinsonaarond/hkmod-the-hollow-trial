@@ -96,7 +96,7 @@ namespace Gauntlet.Mod
                 if (shop)
                 {
                     int count = offer.Count;
-                    if (ShopButton(60, $"+{Run.SkipXpBonusPercent}% XP · {run.ShopCardPrice:N0} Geo", selected == count,
+                    if (ShopButton(60, $"+{Run.ShopXpBonusPercent}% XP · {run.ShopCardPrice:N0} Geo", selected == count,
                         priorEnabled && allowInput && canBuyCard)) return count;
                     if (ShopButton(353, $"Heal 1 mask · {Run.ShopMaskPrice:N0} Geo", selected == count + 1,
                         priorEnabled && allowInput && missingMask && geo >= Run.ShopMaskPrice)) return count + 1;
@@ -124,6 +124,8 @@ namespace Gauntlet.Mod
                     return "Hold Attack to swing repeatedly.";
                 case Upgrade.Kingsoul:
                     return rank == 1 ? "Generate Soul over time." : $"Generate Soul at {rank}× the normal Kingsoul rate.";
+                case Upgrade.Fury:
+                    return rank == 1 ? "Deal more nail damage at one mask." : $"Deal more nail damage at {rank} masks or fewer.";
                 case Upgrade.AcidArmour:
                     return rank == 3 ? "Immune to Aspid spit and Mawlek goop." :
                         $"Swim in acid. {UpgradeEffects.PoisonAvoidancePercent(rank)}% chance to evade Aspid spit and Mawlek goop.";

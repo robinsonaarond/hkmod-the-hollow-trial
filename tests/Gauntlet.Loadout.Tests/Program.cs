@@ -37,7 +37,8 @@ static class Program
         pd.royalCharmState = 4; pd.grimmChildLevel = 5; pd.brokenCharm_25 = true;
         var protectedNames = new[] { "hasDash", "canDash", "hasWalljump", "hasDoubleJump", "hasSuperDash", "hasShadowDash", "hasDreamNail", "hasDreamGate", "hasSpell", "hasNailArt", "hasCyclone", "fireballLevel", "quakeLevel", "screamLevel", "grimmChildLevel", "brokenCharm_25", "MPReserveMax", "MPReserveCap", "vesselFragments", "royalCharmState" };
         var originalAbilities = protectedNames.ToDictionary(name => name, name => typeof(PlayerData).GetField(name).GetValue(pd));
-        var run = new Run(Enumerable.Range(1, 250).Select(i => new Wave(i, "Reward fixture", new EncounterEnemy(EnemyKind.BrokenVessel))));
+        var run = new Run(Enumerable.Range(1, 250).Select(i =>
+            new Wave(i, "Reward fixture", Enumerable.Repeat(new EncounterEnemy(EnemyKind.BrokenVessel), 40).ToArray())));
         run.Start(12);
         int shownHealth = -1, shownMax = -1;
         using (var loadout = new RunLoadout(() => { shownHealth = PlayerData.instance.health; shownMax = PlayerData.instance.maxHealth; }))
@@ -262,13 +263,16 @@ static class Program
     {
         var pd = PlayerData.instance;
         bool originalHeart = pd.brokenCharm_23, originalStrength = pd.brokenCharm_25;
-        var run = new Run(Enumerable.Range(1, 250).Select(i => new Wave(i, "Reward fixture", new EncounterEnemy(EnemyKind.BrokenVessel)))); run.Start(12);
+        var run = new Run(Enumerable.Range(1, 250).Select(i =>
+            new Wave(i, "Reward fixture", Enumerable.Repeat(new EncounterEnemy(EnemyKind.BrokenVessel), 16).ToArray())));
+        run.Start(12);
         using (var loadout = new RunLoadout())
         {
             loadout.Begin(run);
             while (run.IsActive && (run.Stack(Upgrade.Strength) == 0 || run.Stack(Upgrade.FragileHeart) == 0))
             {
                 Clear(run); loadout.RepairFragileCharms(run);
+                if (run.Phase != RunPhase.ChoosingCard) break;
                 var pick = run.Offer.Where(c => c.Id != Upgrade.Joni)
                     .OrderBy(c => c.Id == Upgrade.Strength || c.Id == Upgrade.FragileHeart ? 0 : 1).FirstOrDefault();
                 if (pick == null) run.Skip(); else run.Choose(pick.Id);
@@ -320,6 +324,7 @@ static class Program
             while (run.IsActive && run.Stack(Upgrade.Joni) == 0)
             {
                 Clear(run); loadout.RepairFragileCharms(run);
+                if (run.Phase != RunPhase.ChoosingCard) break;
                 var pick = run.Offer.OrderBy(c => c.Id == Upgrade.Joni ? 0 : 1).FirstOrDefault();
                 if (pick == null) run.Skip(); else run.Choose(pick.Id);
                 loadout.Apply(run);

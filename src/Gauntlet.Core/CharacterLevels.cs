@@ -4,26 +4,34 @@ namespace Gauntlet.Core
 {
     public static class CharacterLevels
     {
-        // Level 1 starts at zero XP. Each advance costs ten times the
-        // current level, giving cumulative threshold 5 * level * (level - 1).
+        private const int LateGrowthStartsAfter = 11;
+        private const int LateGrowth = 5;
+
         public static long Threshold(int level)
         {
             if (level < 1) throw new ArgumentOutOfRangeException(nameof(level));
-            return checked(5L * level * (level - 1));
+            // Add the sum of the extra costs for advances already completed.
+            long steps = Math.Max(0, level - 1 - LateGrowthStartsAfter);
+            return checked(5L * level * (level - 1) + LateGrowth * (steps * (steps + 1) / 2 * (2 * steps + 1) / 3));
         }
         public static long CostToNext(int level)
         {
             if (level < 1) throw new ArgumentOutOfRangeException(nameof(level));
-            return 10L * level;
+            long steps = Math.Max(0, level - LateGrowthStartsAfter);
+            return checked(10L * level + LateGrowth * steps * steps);
         }
         public static int ForExperience(int experience)
         {
             if (experience < 0) throw new ArgumentOutOfRangeException(nameof(experience));
-            int level = (int)((1 + Math.Sqrt(1 + 0.8 * experience)) / 2);
-            // Use integer thresholds at the boundary, independent of rounding.
-            while (Threshold(level + 1) <= experience) level++;
-            while (Threshold(level) > experience) level--;
-            return level;
+            int low = 1, high = 2;
+            while (Threshold(high) <= experience) high *= 2;
+            while (high - low > 1)
+            {
+                int middle = low + (high - low) / 2;
+                if (Threshold(middle) <= experience) low = middle;
+                else high = middle;
+            }
+            return low;
         }
     }
 }

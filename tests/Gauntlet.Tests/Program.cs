@@ -28,7 +28,10 @@ static class Program
     {
         Check(CharacterLevels.ForExperience(0) == 1 && CharacterLevels.ForExperience(9) == 1
             && CharacterLevels.ForExperience(10) == 2, "Starting level threshold is incorrect");
-        for (int level = 2; level <= 20000; level++)
+        Check(CharacterLevels.CostToNext(11) == 110 && CharacterLevels.CostToNext(12) == 125,
+            "Late XP growth changed the opening pace or began at the wrong level");
+        int maximum = CharacterLevels.ForExperience(int.MaxValue);
+        for (int level = 2; level <= maximum; level++)
         {
             int threshold = checked((int)CharacterLevels.Threshold(level));
             Check(CharacterLevels.ForExperience(threshold - 1) == level - 1
@@ -36,13 +39,14 @@ static class Program
                 && CharacterLevels.ForExperience(threshold + 1) == level, "Level threshold boundary rounded incorrectly");
             Check(CharacterLevels.Threshold(level + 1) - threshold == CharacterLevels.CostToNext(level), "Level costs do not follow the functional curve");
         }
-        int maximum = CharacterLevels.ForExperience(int.MaxValue);
         Check(CharacterLevels.Threshold(maximum) <= int.MaxValue && CharacterLevels.Threshold(maximum + 1) > int.MaxValue,
             "Maximum integer XP overflowed level calculation");
         var run = new Run(); run.Start(3);
         int expectedXp = 0, choices = 0, kills = 0;
+        var finaleLevelUps = new List<int>();
         for (int wave = 1; wave <= run.WaveCount; wave++)
         {
+            int startingLevel = run.Level;
             Check(run.CurrentWave.Number == wave, "Automatic progression skipped a wave");
             long token = run.WaveToken; int count = run.CurrentWave.EnemyCount;
             for (int i = 0; i < count; i++)
@@ -57,9 +61,12 @@ static class Program
             expectedXp += TrialWaves.Create()[wave - 1].Enemies.Sum(e => EnemyExperience.For(e.Kind));
             Check(run.Experience == expectedXp && run.Level == CharacterLevels.ForExperience(expectedXp),
                 "Campaign XP/level differs from the enemies actually defeated");
+            if (wave >= 38 && run.Level > startingLevel) finaleLevelUps.Add(wave);
+            if (wave == 5) Check(run.Level == 8, "The first five waves lost their early level-up pace");
         }
-        Check(run.Level == 45 && run.Experience == 9990 && kills == 295, "Wave roster or unboosted XP changed");
-        Check(choices == 44 && run.Phase == RunPhase.Victory, "Each crossed level must award a choice, including finale XP");
+        Check(finaleLevelUps.SequenceEqual(new[] { 38, 41, 44, 47 }), "Unboosted finale levels should land every three waves");
+        Check(run.Level == 27 && run.Experience == 9990 && kills == 295, "Wave roster or unboosted XP changed");
+        Check(choices == 26 && run.Phase == RunPhase.Victory, "Each crossed level must award a choice, including finale XP");
         run.Start(4); Check(run.Level == 1 && run.Experience == 0 && run.Stack(Upgrade.WallJump) == 1, "Retry failed to reset XP or grant Mantis Claw");
     }
     private static void VerifyStacking()
@@ -77,20 +84,20 @@ static class Program
         Check(run.EnemyKilled(second, 0) && run.Experience == 91 && run.Phase == RunPhase.ChoosingCard && run.PendingRewards == 3
             && run.EnemiesRemaining == 2, "Mid-wave multi-level kill did not pause with one reward per level");
         Check(!run.CallNextWave(), "Bell ran while selecting cards");
-        run.Skip(); Check(run.PermanentXpBonusPercent == 10 && run.TemporaryXpBonusPercent == 40 && run.PendingRewards == 2,
+        run.Skip(); Check(run.PermanentXpBonusPercent == 5 && run.TemporaryXpBonusPercent == 40 && run.PendingRewards == 2,
             "Skip did not add permanent XP or cleared temporary XP prematurely");
         run.Choose(run.Offer[0].Id); run.Choose(run.Offer[0].Id);
         Check(run.Phase == RunPhase.Combat && run.CurrentWave.Number == 2 && run.EnemiesRemaining == 2,
             "Reward consumption advanced an unfinished wave");
-        Check(run.EnemyKilled(first, 1) && run.Experience == 106 && run.TemporaryXpBonusPercent == 0 && run.ClearedWaveCount == 1,
+        Check(run.EnemyKilled(first, 1) && run.Experience == 105 && run.TemporaryXpBonusPercent == 0 && run.ClearedWaveCount == 1,
             "Clearing kill missed bonus or temporary bonus survived wave clear");
-        Check(run.PermanentXpBonusPercent == 10 && run.KillExperience(EnemyKind.Crawlid) == 5, "Wave clear removed permanent XP");
+        Check(run.PermanentXpBonusPercent == 5 && run.KillExperience(EnemyKind.Crawlid) == 5, "Wave clear removed permanent XP");
         while (run.Phase == RunPhase.ChoosingCard) run.Choose(run.Offer[0].Id);
         run.EnemyKilled(second, 1);
-        Check(run.Experience == 111 && run.CurrentWave.Number == 3 && run.Phase == RunPhase.Combat, "Wave without a level granted a card or failed to advance");
+        Check(run.Experience == 110 && run.CurrentWave.Number == 3 && run.Phase == RunPhase.Combat, "Wave without a level granted a card or failed to advance");
         Check(!run.CallNextWave() && run.TemporaryXpBonusPercent == 0, "Unavailable bell granted a free bonus");
         run.EnemyKilled(run.WaveToken, 0);
-        Check(run.Experience == 386 && run.Phase == RunPhase.ChoosingCard && run.PendingRewards == run.Level - 5,
+        Check(run.Experience == 372 && run.Phase == RunPhase.ChoosingCard && run.PendingRewards == run.Level - 5,
             "Final kill lost queued level rewards");
         while (run.Phase == RunPhase.ChoosingCard) run.Choose(run.Offer[0].Id);
         Check(run.Phase == RunPhase.Victory && run.TemporaryXpBonusPercent == 0 && run.PermanentXpBonusPercent == 0,
@@ -142,15 +149,15 @@ static class Program
         Check(run.Level == 7 && run.PendingRewards == 6 && run.EnemiesRemaining == 2 && run.RewardLevel == 2,
             "Single kill did not queue all crossed levels mid-wave");
         run.Skip(); run.Skip();
-        Check(run.PermanentXpBonusPercent == 20 && run.Experience == 250 && run.RewardLevel == 4,
+        Check(run.PermanentXpBonusPercent == 10 && run.Experience == 250 && run.RewardLevel == 4,
             "Repeated skips failed to stack or changed already-earned XP");
         run.EnemyKilled(token, 1);
-        Check(run.Experience == 256 && run.PendingRewards == 4 && run.Phase == RunPhase.ChoosingCard,
+        Check(run.Experience == 255 && run.PendingRewards == 4 && run.Phase == RunPhase.ChoosingCard,
             "Same-frame death during reward pause was rejected or missed the new skip bonus");
         while (run.Phase == RunPhase.ChoosingCard) run.Choose(run.Offer[0].Id);
         run.EnemyKilled(token, 2);
-        Check(run.Experience == 262 && run.PendingRewards == 0 && run.Phase == RunPhase.Combat
-            && run.CurrentWave.Number == 2 && run.PermanentXpBonusPercent == 20,
+        Check(run.Experience == 260 && run.PendingRewards == 0 && run.Phase == RunPhase.Combat
+            && run.CurrentWave.Number == 2 && run.PermanentXpBonusPercent == 10,
             "Wave clear awarded a reward without a level or reset permanent bonus");
         run.Abandon(); run.Start(2);
         Check(run.TemporaryXpBonusPercent == 0 && run.PermanentXpBonusPercent == 0 && run.Level == 1,
@@ -171,7 +178,7 @@ static class Program
     private static void VerifyThorns()
     {
         Check(Cards.All.Single(c => c.Id == Upgrade.Thorns).MaxStacks == 5, "Thorns must have five ranks");
-        var run = new Run(new[] { new Wave(1, "Thorns ranks", Enumerable.Repeat(new EncounterEnemy(EnemyKind.BrokenVessel), 100).ToArray()) });
+        var run = new Run(new[] { new Wave(1, "Thorns ranks", Enumerable.Repeat(new EncounterEnemy(EnemyKind.BrokenVessel), 3000).ToArray()) });
         run.Start(17);
         while (run.IsActive && run.Stack(Upgrade.Thorns) < 5)
         {
@@ -208,7 +215,7 @@ static class Program
                 {
                     int priorXp = run.Experience, bonus = run.PermanentXpBonusPercent;
                     run.Skip(); skips++;
-                    Check(run.Experience == priorXp && (!run.IsActive || run.PermanentXpBonusPercent == bonus + 10),
+                    Check(run.Experience == priorXp && (!run.IsActive || run.PermanentXpBonusPercent == bonus + 5),
                         "Skipping granted XP directly or failed to add its permanent bonus");
                 }
             }
@@ -363,7 +370,8 @@ static class Program
         var charms = Cards.All.Where(card => card.CharmId != 0).ToArray();
         Check(charms.Length >= 25 && charms.Any(card => card.Id == Upgrade.ShamanStone && card.MaxStacks == 5), "Invalid starter charm pool");
         Check(charms.Select(card => card.CharmId).Distinct().Count() == charms.Length, "Duplicate charm IDs");
-        var progression = new Run(Enumerable.Range(1, 250).Select(i => new Wave(i, "Reward fixture", new EncounterEnemy(EnemyKind.BrokenVessel))));
+        var progression = new Run(Enumerable.Range(1, 250).Select(i =>
+            new Wave(i, "Reward fixture", Enumerable.Repeat(new EncounterEnemy(EnemyKind.BrokenVessel), 40).ToArray())));
         progression.Start(22);
         Check(progression.MaximumMasks == 5 && progression.BaseNailDamage == 5 && progression.NailTier == 0 && progression.CharmIds.Count == 0, "Run did not start from a basic Knight");
         int rewardsTaken = 0;

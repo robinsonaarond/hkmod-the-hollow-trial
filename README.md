@@ -31,7 +31,7 @@ Hall of Gods access; Godseeker save mode is not required.
 6. Each **level-up** awards one card choice immediately, even during a wave.
    **Level reached** lasts one second; cards then rise over 500 ms. Choose with
    **Left/Right + Confirm**. Press **Down** to select Skip, **Up** to return to
-   cards, then Confirm. **Tab** also skips. Each skip grants **+10% permanent XP**.
+   cards, then Confirm. **Tab** also skips. Each skip grants **+5% permanent XP**.
    Multiple levels queue multiple choices. Gameplay freezes for the entire
    selection sequence, preserving living enemies, projectiles and arrivals.
    Glowing Womb cannot consume Soul or hatch minions. Card animations use
@@ -59,7 +59,7 @@ statue completion. Pantheons remain outside the trial.
 
 ## Encounters and rewards
 
-Sly sits in a booth on the upper left wall, level with the bell. Climb
+Sly sits in a booth on the upper left wall, near the bell’s height. Climb
 near him and press **Up** to open the shop and pause combat. Use the directional
 controls and Confirm to buy, or Cancel to leave.
 
@@ -156,16 +156,14 @@ charm ownership, equipment and normal bench restrictions return on exit/unload.
 Level appears to the left of total XP at the upper left, including during card
 selection. Both labels sit 26 logical pixels lower than the old XP counter. Each owned roster enemy awards its value once on confirmed
 death. Duplicate/stale callbacks and cleanup grant nothing. XP resets on a new
-run. The character starts at level 1. Advancing from level L costs 10 × L XP;
-reaching level L requires 5 × L × (L − 1) total XP. Levels display progression
-and grant one upgrade choice for each level gained. There are no automatic stat bonuses.
+run. The character starts at level 1. Advancing from level L costs 10 × L XP
+plus 5 × max(0, L − 11)². Each level grants one upgrade choice.
 
-With no bell or skip bonuses, the revised roster yields **9,990 XP**, **level
-45**, and **44 card choices** from 295 roster kills. The XP curve and existing
-enemies' XP values are unchanged; new enemies have provisional values listed
-below. The previous near-one-level-per-wave balance no longer applies. Bell
-rings grant no XP directly; XP and levels are awarded from kills using current
-bonuses. See [the level balance record](docs/experience-levels.md).
+With no XP bonuses, the roster yields **9,990 XP**, **level 27**, and **26
+card choices** from 295 roster kills. The first five waves reach level 8.
+The final level-ups fall on waves **38, 41, 44, and 47**. XP and levels
+are awarded from kills using current bonuses. See [the level balance
+record](docs/experience-levels.md).
 
 Temporary and permanent bonuses appear below Level/XP. Both bonuses stack
 **additively**: kill XP = base enemy XP × (100 + temporary% + permanent%) / 100.
@@ -173,10 +171,8 @@ The temporary bonus resets whenever an individual wave clears, even if other
 waves remain active. The permanent bonus lasts for the run; both reset on
 victory, defeat, abandonment or retry. Fractional XP awards round down per kill.
 
-Skipping a queued choice immediately adds +10% permanent XP. It neither awards
-XP retroactively nor advances an unfinished wave. Choosing cards does not repair
-fragile charms or refill Joni mid-wave. Fragile charms repair at each wave clear;
-Joni refills at five-wave milestones.
+Skipping a queued choice adds +5% permanent XP to future kills. Fragile charms
+repair at each wave clear. Joni refills at five-wave milestones.
 
 | Enemy | XP |
 | --- | ---: |
@@ -214,7 +210,7 @@ Joni refills at five-wave milestones.
 
 ## Cards and loadout
 
-The pool has **108 ranks across 52 upgrade families, including 31 charm
+The pool has **112 ranks across 52 upgrade families, including 31 charm
 boons**. Charms activate without a notch cost and show native charm icons.
 
 | Upgrade | Effect and cap |
@@ -228,6 +224,7 @@ boons**. Charms activate without a notch cost and show native charm icons.
 | Patient Shell / Last Light | Periodic hit protection / +15 nail damage per rank at one mask, three ranks (+45). |
 | Thorns of Agony | Five ranks. First equips the native charm; subsequent ranks add +10 thorn damage each, up to +40. At maximum rank a single thorn hit can kill a native 35-HP Primal Aspid even with the starting nail. |
 | Fragile Strength | Native 50% nail damage bonus. Breaks when a hit costs health; repairs when the wave clears. |
+| Fury of the Fallen | Five ranks. The native bonus activates at or below the rank’s number of remaining masks, including blue masks. Rank 5 is active at full health with five masks. |
 | Fragile Heart | Two extra masks. Breaks on health loss, removing their capacity; wave clear repairs it and restores those two masks. |
 | Joni’s Blessing | Initial native blue-mask conversion, then replenishment after 5, 10, 15, … total cleared waves. Bell calls, card choices, ordinary wave clears and inventory redraws preserve remaining HP. Focus and Respite healing are disabled. |
 | Kingsoul | Three ranks. Regenerates Soul at 1×, 2×, and 3× the normal Kingsoul rate. |
@@ -250,7 +247,7 @@ travel stays disabled inside the trial.
 Other charm boons include Quick Slash, Longnail, Mark of Pride, Sprintmaster,
 Dashmaster, Sharp Shadow, Nailmaster’s Glory, Dream Wielder, Soul Catcher,
 Soul Eater, Spell Twister, Grubsong, Quick Focus, Deep Focus, Steady Body,
-Thorns of Agony, Defender’s Crest, Flukenest, Heavy Blow, Fury of the Fallen,
+Thorns of Agony, Defender’s Crest, Flukenest, Heavy Blow,
 Hiveblood, Grubberfly’s Elegy, Weaversong, Glowing Womb and Grimmchild.
 
 Before a run, the mod snapshots health, mask/vessel/nail progression, charms,

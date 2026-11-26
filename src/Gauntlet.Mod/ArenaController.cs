@@ -26,6 +26,7 @@ namespace Gauntlet.Mod
         private ArenaLayouts layouts;
         private readonly ArenaCeiling ceiling = new ArenaCeiling();
         private readonly ArenaRoofArt roofArt = new ArenaRoofArt();
+        private readonly FuryEffects fury = new FuryEffects();
         private readonly WaveAnnouncement waveNotice = new WaveAnnouncement();
         private Dictionary<EnemyKind, GameObject> templates;
         private Action<string> report;
@@ -107,6 +108,7 @@ namespace Gauntlet.Mod
         {
             if (scene != ArenaScene)
             {
+                fury.Restore();
                 combatCharms?.RestoreAttachedSpells();
                 loadout?.Restore();
             }
@@ -163,6 +165,7 @@ namespace Gauntlet.Mod
         {
             shopOpen = false;
             shop.Dispose();
+            fury.Restore();
             combatCharms?.RestoreAttachedSpells();
             loadout?.Restore();
             charmMenu.Restore(); inventoryUi?.Restore(); blueHealthHud.Restore(); RestoreCardTime(); controlledHero = null; reward.Cancel(); victory.Cancel(); layouts?.Clear(); ClearBell();
@@ -188,6 +191,7 @@ namespace Gauntlet.Mod
             (BossSceneController.Instance == null || BossSceneController.Instance.HasTransitionedIn);
         private void Tick()
         {
+            fury.Sync(Run);
             inventoryIdol.Sync(GameManager.instance?.inventoryFSM, progress?.Invoke()?.Attuned == true);
             combatCharms.UpdateAttachedSpells();
             if (!Run.IsActive) waveNotice.Cancel();
@@ -636,6 +640,7 @@ namespace Gauntlet.Mod
         {
             if (Run.IsActive) loadout.Apply(Run);
             if (Run.Recovery > 0 && !Run.IsCharmEnabled(27)) HeroController.instance.AddHealth(Run.Recovery);
+            fury.Sync(Run);
         }
         private void FinishChoice()
         {
@@ -656,6 +661,7 @@ namespace Gauntlet.Mod
         {
             if (ownsRoom && Run.IsActive && loadout != null) loadout.MenuCharmUpdate(Run, nativeUpdate);
             else nativeUpdate();
+            if (loadout?.Refreshing != true) fury.Sync(Run);
         }
         internal void KnightDamaged(int previousHealth, int previousBlue)
         {
@@ -675,7 +681,7 @@ namespace Gauntlet.Mod
             message = "Defeat. Upgrades cleared.";
         }
         private void Abort(string reason)
-        { countdown.Cancel(); reward.Cancel(); victory.Cancel(); Run.Abandon(); shopOpen = false; shop.Dispose(); combatCharms?.RestoreAttachedSpells(); charmMenu.Restore(); inventoryUi?.Restore(); RestoreCardTime(); loadout?.Restore(); blueHealthHud.Restore(); ReleaseControl(); CleanupEnemies(); layouts?.Clear(); ClearBell(); message = reason; }
+        { countdown.Cancel(); reward.Cancel(); victory.Cancel(); Run.Abandon(); shopOpen = false; shop.Dispose(); fury.Restore(); combatCharms?.RestoreAttachedSpells(); charmMenu.Restore(); inventoryUi?.Restore(); RestoreCardTime(); loadout?.Restore(); blueHealthHud.Restore(); ReleaseControl(); CleanupEnemies(); layouts?.Clear(); ClearBell(); message = reason; }
         private void ReturnToHall()
         {
             if (!ownsRoom) { armed = false; countdown.Cancel(); return; }

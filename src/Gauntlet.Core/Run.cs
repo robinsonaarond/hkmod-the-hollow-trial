@@ -78,7 +78,7 @@ namespace Gauntlet.Core
             new Card(Upgrade.DefenderCrest, "Defender’s Crest", "Emit a damaging cloud.", 1, 10),
             new Card(Upgrade.Flukenest, "Flukenest", "Replace projectile spells with flukes.", 1, 11),
             new Card(Upgrade.HeavyBlow, "Heavy Blow", "Increase nail knockback.", 1, 15),
-            new Card(Upgrade.Fury, "Fury of the Fallen", "More nail damage at one mask.", 1, 6),
+            new Card(Upgrade.Fury, "Fury of the Fallen", "More nail damage at low health. Each rank raises the mask threshold.", 5, 6),
             new Card(Upgrade.BaldurShell, "Baldur Shell", "Protection while focusing; renews each wave.", 1, 5),
             new Card(Upgrade.Hiveblood, "Hiveblood", "Regenerate the most recently lost mask.", 1, 29),
             new Card(Upgrade.Grubberfly, "Grubberfly’s Elegy", "Nail beams at full health.", 1, 35),
@@ -164,7 +164,8 @@ namespace Gauntlet.Core
         public int RewardLevel => rewardLevel;
         public int ClearedWaveCount { get; private set; }
         public int TemporaryXpBonusPercent { get; private set; }
-        public const int SkipXpBonusPercent = 10;
+        public const int SkipXpBonusPercent = 5;
+        public const int ShopXpBonusPercent = 10;
         public const int ShopMaskPrice = 500;
         public const int ShopVictoryGeo = 5000;
         public int ShopCardsBought { get; private set; }
@@ -317,7 +318,7 @@ namespace Gauntlet.Core
                 (choice.HasValue && (!ShopOffer.Any(card => card.Id == choice.Value) ||
                     !EligibleBuckets.Any(bucket => bucket.Id == choice.Value)))) return false;
             if (choice.HasValue) stacks[choice.Value] = Stack(choice.Value) + 1;
-            else PermanentXpBonusPercent = checked(PermanentXpBonusPercent + SkipXpBonusPercent);
+            else PermanentXpBonusPercent = checked(PermanentXpBonusPercent + ShopXpBonusPercent);
             charged = (int)ShopCardPrice;
             ShopCardsBought++;
             UsedShop = true;
@@ -408,6 +409,8 @@ namespace Gauntlet.Core
             return true;
         }
         public int QuickSlashRank => IsCharmEnabled(32) ? Stack(Upgrade.QuickSlash) : 0;
+        public bool FuryActive(int remainingMasks) => remainingMasks > 0 &&
+            remainingMasks <= Stack(Upgrade.Fury) && IsCharmEnabled(6);
         public float PrideSizeMultiplier => IsCharmEnabled(13) ? 1f + 0.1f * (Stack(Upgrade.MarkOfPride) - 1) : 1f;
         public float SpellSizeMultiplier => IsCharmEnabled(19) ? 1f + 0.05f * Stack(Upgrade.ShamanStone) : 1f;
         public int SpellBonus => IsActive ? 5 * Stack(Upgrade.Spell) + (IsCharmEnabled(19) ? 10 * Math.Max(0, Stack(Upgrade.ShamanStone) - 1) : 0) : 0;

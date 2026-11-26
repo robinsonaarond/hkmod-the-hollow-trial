@@ -7,6 +7,7 @@ namespace Gauntlet.Mod
     internal sealed class SlyShop : IDisposable
     {
         internal static readonly (string Scene, string Path) Preload = ("Room_shop", "Basement Closed/Sly Shop");
+        private const float BoothScale = 1.5f;
         private GameObject booth;
         private Texture2D boothArt;
         private Sprite boothSprite;
@@ -20,10 +21,11 @@ namespace Gauntlet.Mod
             Dispose();
             boothArt = EmbeddedArt.Load("Gauntlet.sly-booth.png");
             boothSprite = Sprite.Create(boothArt, new Rect(0, 0, boothArt.width, boothArt.height),
-                new Vector2(0.5f, 0.5f), boothArt.height / 3.4f);
+                new Vector2(0.5f, 0.5f), boothArt.height / (3.4f * BoothScale));
             booth = new GameObject("Gauntlet.SlyBooth");
             booth.layer = template.layer;
-            booth.transform.position = new Vector3(left + 1.5f, bellHeight - 0.06f, 0.85f);
+            // Keep the wall edge aligned and the taller awning below the roof.
+            booth.transform.position = new Vector3(left + 1.5f * BoothScale, bellHeight - 0.8f, 0.85f);
             booth.AddComponent<SpriteRenderer>().sprite = boothSprite;
 
             var inactive = new GameObject("Gauntlet.InactiveShop");
@@ -37,7 +39,7 @@ namespace Gauntlet.Mod
             }
             finally { UnityEngine.Object.Destroy(inactive); }
             merchant.name = "Gauntlet.Sly";
-            merchant.transform.localPosition = new Vector3(0.08f, -0.57f, -0.35f);
+            merchant.transform.localPosition = new Vector3(0.08f * BoothScale, -0.57f * BoothScale, -0.35f);
             foreach (Transform child in merchant.transform) child.gameObject.SetActive(false);
             foreach (var behaviour in merchant.GetComponents<MonoBehaviour>())
                 if (!(behaviour is tk2dSprite) && !(behaviour is tk2dSpriteAnimator)) behaviour.enabled = false;
@@ -55,7 +57,7 @@ namespace Gauntlet.Mod
         }
 
         internal bool IsNearby(Transform knight) => booth != null && knight != null &&
-            ((Vector2)(Position - knight.position)).sqrMagnitude < 2.6f * 2.6f;
+            ((Vector2)(Position - knight.position)).sqrMagnitude < 3.1f * 3.1f;
 
         public void Dispose()
         {

@@ -123,7 +123,8 @@ namespace HutongGames.PlayMaker
 {
     public class FsmStateAction
     {
-        public void Init(FsmState state) { }
+        protected Fsm Fsm { get; private set; }
+        public void Init(FsmState state) { Fsm = state.Fsm; }
         public virtual void OnEnter() { }
         public virtual void OnUpdate() { }
         protected void Finish() { }
@@ -146,7 +147,8 @@ namespace HutongGames.PlayMaker
     public class FsmState
     {
         public FsmState() { }
-        public FsmState(Fsm fsm) { }
+        public FsmState(Fsm fsm) { Fsm = fsm; }
+        public Fsm Fsm;
         public FsmTransition[] Transitions = Array.Empty<FsmTransition>();
         public string Name;
         public FsmStateAction[] Actions = Array.Empty<FsmStateAction>();
@@ -156,6 +158,8 @@ namespace HutongGames.PlayMaker
         public Action LoadSerializedActions;
         public FsmState[] States = Array.Empty<FsmState>();
         public FsmState PreviousActiveState;
+        public readonly List<string> SentEvents = new List<string>();
+        public void Event(FsmEvent fsmEvent) => SentEvents.Add(fsmEvent.Name);
         public FsmState GetState(string name) => States.FirstOrDefault(state => state.Name == name);
         public bool Initialized { get; private set; }
         public void InitData()
@@ -321,6 +325,6 @@ namespace Gauntlet.Mod { public class ArenaController { public Gauntlet.Core.Run
 public class PlayerData
 {
     public static PlayerData instance = new PlayerData();
-    public int healthBlue, maxHealth;
+    public int health, healthBlue, maxHealth;
     public bool equippedCharm_27;
 }

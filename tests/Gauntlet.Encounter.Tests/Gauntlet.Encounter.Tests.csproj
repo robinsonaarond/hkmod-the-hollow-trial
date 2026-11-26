@@ -20,5 +20,6 @@
     <Compile Include="../../src/Gauntlet.Mod/BlueHealthHud.cs" Link="BlueHealthHud.cs" />
     <Compile Include="../../src/Gauntlet.Mod/HealthHud.cs" Link="HealthHud.cs" />
     <Compile Include="../../src/Gauntlet.Mod/InventoryIdol.cs" Link="InventoryIdol.cs" />
+    <Compile Include="../../src/Gauntlet.Mod/FuryEffects.cs" Link="FuryEffects.cs" />
   </ItemGroup>
 </Project>

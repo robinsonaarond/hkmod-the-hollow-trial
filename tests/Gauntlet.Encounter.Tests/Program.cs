@@ -17,6 +17,7 @@ static class Program
     {
         RosterAdapterChecks.Verify(Check);
         InventoryIdolChecks.Verify(Check);
+        FuryChecks.Verify(Check);
         var arena = new ArenaController(); arena.Run.Start(1);
         HeroController.instance.transform.position = new Vector3(50, 3);
         foreach (var kind in Enum.GetValues<EnemyKind>().Where(k => k != EnemyKind.GruzMother && k != EnemyKind.BrokenVessel && k != EnemyKind.HornetProtector))

@@ -7,7 +7,7 @@ using UnityEngine;
 
 namespace Gauntlet.Mod
 {
-    public sealed class GauntletMod : Modding.Mod, ITogglableMod
+    public sealed class GauntletMod : Modding.Mod, ITogglableMod, ILocalSettings<TrialProgress>
     {
         internal static readonly string SupportedVersion = "1.5.78.11833";
         // Read at runtime: direct use of the const would inline the build-time version.
@@ -15,11 +15,24 @@ namespace Gauntlet.Mod
             typeof(Constants).GetField("GAME_VERSION")?.GetRawConstantValue() as string ?? "unknown";
         private GameObject host;
         private ArenaController arena;
-        public override string GetVersion() => "0.14.0-experimental";
-        public override List<(string, string)> GetPreloadNames() =>
-            CurrentGameVersion == SupportedVersion
-                ? EnemyCatalog.Preloads()
-                : new List<(string, string)>();
+        private TrialProgress progress = new TrialProgress();
+        public void OnLoadLocal(TrialProgress settings) => progress = settings ?? new TrialProgress();
+        public TrialProgress OnSaveLocal() => progress;
+        private void ResetProgress() => progress = new TrialProgress();
+        private void LoadGame(On.GameManager.orig_LoadGame original, GameManager manager, int slot, Action<bool> loaded)
+        {
+            // The legacy API calls OnLoadLocal only when our settings exist.
+            ResetProgress();
+            original(manager, slot, loaded);
+        }
+        public override string GetVersion() => "0.16.1-experimental";
+        public override List<(string, string)> GetPreloadNames()
+        {
+            if (CurrentGameVersion != SupportedVersion) return new List<(string, string)>();
+            var preloads = EnemyCatalog.Preloads();
+            preloads.Add(SlyShop.Preload);
+            return preloads;
+        }
 
         public override void Initialize(Dictionary<string, Dictionary<string, GameObject>> preloads)
         {
@@ -31,7 +44,8 @@ namespace Gauntlet.Mod
             if (host != null) return;
             var templates = EnemyCatalog.Resolve(preloads);
             var platforms = ArenaLayouts.Resolve(preloads);
-            if (templates == null || platforms == null)
+            var sly = SlyShop.Resolve(preloads);
+            if (templates == null || platforms == null || sly == null)
             {
                 LogError("An encounter preload is missing. Gauntlet disabled; check the mod log.");
                 return;
@@ -39,7 +53,9 @@ namespace Gauntlet.Mod
             host = new GameObject("Gauntlet.RunController");
             UnityEngine.Object.DontDestroyOnLoad(host);
             arena = host.AddComponent<ArenaController>();
-            arena.Configure(templates, platforms, message => Log(message));
+            arena.Configure(templates, platforms, sly, () => progress, message => Log(message));
+            On.GameManager.LoadGame += LoadGame;
+            ModHooks.NewGameHook += ResetProgress;
             On.HeroController.CanFocus += CanFocus;
             On.HeroController.CharmUpdate += CharmUpdate;
             On.HeroController.MaxHealth += MaxHealth;
@@ -49,7 +65,7 @@ namespace Gauntlet.Mod
             ModHooks.SoulGainHook += ModifySoul;
             ModHooks.AfterTakeDamageHook += ModifyDamage;
             ModHooks.BeforePlayerDeadHook += PlayerDied;
-            Log("Experimental gauntlet ready. Use a backed-up test save; strike the lever beside Gruz Mother in the Hall of Gods and challenge The Hollow Trial on Attuned; the trial starts automatically after the arrival countdown.");
+            Log("The Hollow Trial is ready. Strike the lever beside Gruz Mother in the Hall of Gods and choose a difficulty.");
         }
 
         private int CharmCost(string name, int value)
@@ -101,6 +117,8 @@ namespace Gauntlet.Mod
         private void PlayerDied() => arena?.PlayerDied();
         public void Unload()
         {
+            On.GameManager.LoadGame -= LoadGame;
+            ModHooks.NewGameHook -= ResetProgress;
             On.HeroController.CanFocus -= CanFocus;
             On.HeroController.CharmUpdate -= CharmUpdate;
             On.HeroController.MaxHealth -= MaxHealth;

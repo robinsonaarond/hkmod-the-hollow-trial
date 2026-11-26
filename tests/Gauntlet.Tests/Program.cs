@@ -40,7 +40,7 @@ static class Program
         Check(CharacterLevels.Threshold(maximum) <= int.MaxValue && CharacterLevels.Threshold(maximum + 1) > int.MaxValue,
             "Maximum integer XP overflowed level calculation");
         var run = new Run(); run.Start(3);
-        int oneLevel = 0, previous = run.Level, choices = 0, kills = 0;
+        int expectedXp = 0, choices = 0, kills = 0;
         for (int wave = 1; wave <= run.WaveCount; wave++)
         {
             Check(run.CurrentWave.Number == wave, "Automatic progression skipped a wave");
@@ -54,12 +54,12 @@ static class Program
                     run.Choose(run.Offer[0].Id); choices++;
                 }
             }
-            int gained = run.Level - previous;
-            Check(gained >= 0 && gained <= 2 && Math.Abs(run.Level - (wave + 1)) <= 1, "Unboosted campaign level balance changed");
-            if (gained == 1) oneLevel++; previous = run.Level;
+            expectedXp += TrialWaves.Create()[wave - 1].Enemies.Sum(e => EnemyExperience.For(e.Kind));
+            Check(run.Experience == expectedXp && run.Level == CharacterLevels.ForExperience(expectedXp),
+                "Campaign XP/level differs from the enemies actually defeated");
         }
-        Check(oneLevel == 43 && run.Level == 48 && run.Experience == 11565 && kills == 317, "Wave roster or unboosted XP changed");
-        Check(choices == 47 && run.Phase == RunPhase.Victory, "Each crossed level must award a choice, including finale XP");
+        Check(run.Level == 45 && run.Experience == 9990 && kills == 295, "Wave roster or unboosted XP changed");
+        Check(choices == 44 && run.Phase == RunPhase.Victory, "Each crossed level must award a choice, including finale XP");
         run.Start(4); Check(run.Level == 1 && run.Experience == 0 && run.Stack(Upgrade.WallJump) == 1, "Retry failed to reset XP or grant Mantis Claw");
     }
     private static void VerifyStacking()
@@ -100,6 +100,37 @@ static class Program
         Check(run.TemporaryXpBonusPercent == 80 && run.KillExperience(EnemyKind.Hornhead) == 27, "Bell bonuses did not stack additively");
         run.Defeat(); Check(!run.EnemyKilled(first, 0) && run.TemporaryXpBonusPercent == 0 && run.PermanentXpBonusPercent == 0,
             "Defeat accepted delayed kills or leaked XP boosts");
+    }
+    private static void VerifyPlatformProgression()
+    {
+        // Nonconsecutive numbers distinguish the wave definition from clear count.
+        foreach (bool newestFirst in new[] { false, true })
+        {
+            var run = new Run(new[] { 6, 8, 9, 25 }.Select(number =>
+                new Wave(number, "Stage test", new EncounterEnemy(EnemyKind.Crawlid))));
+            run.Start(1);
+            long first = run.WaveToken;
+            Check(run.PlatformWaveNumber == 6, "Initial stage ignored the wave number");
+            run.CallNextWave(); long second = run.WaveToken;
+            run.CallNextWave(); long third = run.WaveToken;
+            Check(run.CurrentWave.Number == 9 && run.PlatformWaveNumber == 6,
+                "Bell calls changed the stage before any enemies arrived");
+            var tokens = newestFirst ? new[] { third, second, first } : new[] { first, second, third };
+            for (int i = 0; i < tokens.Length; i++)
+            {
+                Check(run.EnemyKilled(tokens[i], 0), "Stacked stage test rejected an owned kill");
+                if (i < 2 || run.Phase == RunPhase.ChoosingCard)
+                    Check(run.PlatformWaveNumber == 6, "Stage changed before combat and rewards finished");
+                while (run.Phase == RunPhase.ChoosingCard) run.Choose(run.Offer[0].Id);
+                if (i < 2) Check(run.PlatformWaveNumber == 6, "Partial clear changed the stage");
+            }
+            Check(run.ClearedWaveCount == 3 && run.CurrentWave.Number == 25 && run.PlatformWaveNumber == 25,
+                "Fully cleared combat did not apply the next wave's stage");
+            Check(StageLayouts.ForWave(run.PlatformWaveNumber).Platforms.Count == 0,
+                "Elite wave failed to restore the open stage");
+            run.Defeat(); run.Start(2);
+            Check(run.PlatformWaveNumber == 6, "Restart retained the previous stage wave");
+        }
     }
     private static void VerifyImmediateRewards()
     {
@@ -182,10 +213,79 @@ static class Program
                 }
             }
         }
-        Check(run.Phase == RunPhase.Victory && kills == 317 && skips == run.Level - 1 && run.Experience > 11565,
+        Check(run.Phase == RunPhase.Victory && kills == 295 && skips == run.Level - 1 && run.Experience > 9990,
             "Boosted campaign lost kills, rewards or victory");
         Console.WriteLine($"ALL-SKIP CAMPAIGN: {kills} kills, {skips} choices, level {run.Level}, XP {run.Experience}.");
     }
+    private static void VerifyShop()
+    {
+        var wave = new Wave(1, "Shop fixture", new EncounterEnemy(EnemyKind.Crawlid));
+        var run = new Run(new[] { wave });
+        run.Start(123);
+        run.PrepareShopOffer();
+        var offer = run.ShopOffer.Select(card => card.Id).ToArray();
+        run.PrepareShopOffer();
+        Check(offer.Length == 3 && offer.SequenceEqual(run.ShopOffer.Select(card => card.Id)) && !run.UsedShop,
+            "Browsing the shop rerolled cards or forfeited the unassisted reward");
+        Check(!run.TryBuyShopCard(offer[0], 99, out int charged) && charged == 0 && run.ShopCardPrice == 100,
+            "An unaffordable card charged Geo or raised the price");
+        Check(run.TryBuyShopCard(offer[0], 100, out charged) && charged == 100 && run.Stack(offer[0]) == 1 &&
+            run.ShopCardPrice == 200 && run.UsedShop && run.Level == 1 && run.PendingRewards == 0,
+            "A bought card did not apply independently of normal level rewards");
+        Check(!run.TryBuyShopMask(500, false) && !run.TryBuyShopMask(499, true) && run.TryBuyShopMask(500, true) &&
+            run.ShopCardPrice == 200, "Mask purchases bypassed health or price checks or raised card prices");
+        foreach (int price in new[] { 200, 400, 800, 1600 })
+            Check(run.TryBuyShopCard(null, price, out charged) && charged == price,
+                "Paid XP option did not use the doubling card price");
+        Check(run.PermanentXpBonusPercent == 40 && run.Experience == 0 && run.ShopCardPrice == 3200,
+            "Paid skips did not apply the usual XP bonus");
+        Check(run.EnemyKilled(run.WaveToken, 0) && run.Phase == RunPhase.Victory && run.UsedShop &&
+            !run.TryBuyShopMask(500, true), "Shop eligibility failed to persist through victory or allowed a post-run purchase");
+        run.Start(123);
+        Check(!run.UsedShop && run.ShopCardPrice == 100 && run.PermanentXpBonusPercent == 0,
+            "Restart retained the previous run's purchases");
+        Check(run.TryBuyShopMask(500, true) && run.UsedShop && run.ShopCardPrice == 100,
+            "Healing alone failed to mark the run as assisted");
+        run.Abandon();
+        run.Start(123);
+        for (int purchase = 0; purchase < 25; purchase++)
+            Check(run.TryBuyShopCard(null, int.MaxValue, out _), "Affordable card price overflowed");
+        Check(run.ShopCardPrice == 3_355_443_200L && !run.TryBuyShopCard(null, int.MaxValue, out _),
+            "Card prices wrapped after exceeding the maximum Geo balance");
+    }
+    private static void VerifyRankedUpgrades()
+    {
+        var ranks = new (Upgrade Id, int Count)[]
+        {
+            (Upgrade.Kingsoul, 3), (Upgrade.AcidArmour, 3), (Upgrade.SuperDash, 3),
+            (Upgrade.Sprintmaster, 4), (Upgrade.Dashmaster, 3), (Upgrade.ShadowDash, 4), (Upgrade.SharpShadow, 4)
+        };
+        foreach (var (id, count) in ranks)
+            Check(RewardBuckets.All.Single(bucket => bucket.Id == id).RankCount == count, $"Wrong rank cap for {id}");
+        Check(Enumerable.Range(0, 4).Select(UpgradeEffects.PoisonAvoidancePercent).SequenceEqual(new[] { 0, 35, 70, 100 }),
+            "Isma’s Tear must progress to total poison immunity");
+        Check(UpgradeEffects.CrystalChargeMultiplier(1) > UpgradeEffects.CrystalChargeMultiplier(2) &&
+            UpgradeEffects.CrystalChargeMultiplier(2) > UpgradeEffects.CrystalChargeMultiplier(3), "Crystal Dash charge must get shorter at each rank");
+        foreach (int nailDamage in new[] { 5, 9, 37, 82 })
+        {
+            int first = UpgradeEffects.CrystalDashDamage(1, nailDamage);
+            int second = UpgradeEffects.CrystalDashDamage(2, nailDamage);
+            int last = UpgradeEffects.CrystalDashDamage(3, nailDamage);
+            Check(first > 1 && first < second && second < last && last == nailDamage,
+                "Crystal Dash damage must increase to match the current nail");
+        }
+        Check(UpgradeEffects.ShadeRecharge(1.5f, 1) == 1.5f &&
+            UpgradeEffects.ShadeRecharge(1.5f, 4) == 0.05f, "Shade Cloak recharge endpoints changed");
+        for (int rank = 2; rank <= 4; rank++)
+        {
+            Check(UpgradeEffects.ShadeRecharge(1.5f, rank) < UpgradeEffects.ShadeRecharge(1.5f, rank - 1), "Shade Cloak must recharge faster at each rank");
+            Check(UpgradeEffects.SprintSpeedMultiplier(rank) > UpgradeEffects.SprintSpeedMultiplier(rank - 1), "Sprintmaster must get faster at each rank");
+            Check(UpgradeEffects.SharpShadowDistanceMultiplier(rank) > UpgradeEffects.SharpShadowDistanceMultiplier(rank - 1) &&
+                UpgradeEffects.SharpShadowDamageMultiplier(rank) > UpgradeEffects.SharpShadowDamageMultiplier(rank - 1),
+                "Sharp Shadow must travel farther and hit harder at each rank");
+        }
+    }
+
     private static void Main()
     {
         var celebration = new VictoryTransition();
@@ -206,11 +306,12 @@ static class Program
         Check(!celebration.Active && !celebration.Confirm(), "Exit left victory input active");
         Check(RewardBuckets.All.Count == Cards.All.Count && RewardBuckets.All.Select(b => b.Id).Distinct().Count() == Cards.All.Count, "Upgrade family has duplicate buckets");
         Check(RewardBuckets.All.Single(b => b.Id == Upgrade.Nail).RankCount == 8 && RewardBuckets.All.Single(b => b.Id == Upgrade.Hiveblood).RankCount == 1, "Rank counts were not retained inside buckets");
-        for (int wave = 1; wave <= 26; wave++)
+        VerifyRankedUpgrades();
+        for (int wave = 1; wave <= 47; wave++)
         {
             var layout = StageLayouts.ForWave(wave);
             Check(layout.Platforms.All(p => p.Top >= 3.5f && p.Top <= 4.5f && Math.Abs(p.Offset) <= 7), "Layout exceeds basic-jump/central-space limits");
-            if (wave <= 5 || wave % 5 == 0 || wave == 26) Check(layout.Platforms.Count == 0, "Tutorial, elite gate or boss layout blocks the open floor");
+            if (wave <= 5 || wave % 5 == 0 || wave == 47) Check(layout.Platforms.Count == 0, "Tutorial, elite gate or boss layout blocks the open floor");
         }
         Check(Enumerable.Range(6, 5).Select(w => StageLayouts.ForWave(w).Name).Distinct().Count() == 5, "Stage layouts do not vary between waves");
         var reward = new RewardTransition();
@@ -276,6 +377,15 @@ static class Program
             {
                 Check(progression.MaximumMasks == 9 && progression.BaseNailDamage == 37 && progression.NailTier == 8, "Progression caps do not match native upgrades");
                 Check(progression.CharmIds.Count == charms.Length, "Not all selected charms are active");
+                Check(progression.Stack(Upgrade.MarkOfPride) == 5 && Math.Abs(progression.PrideSizeMultiplier - 1.4f) < 0.001f,
+                    "Mark of Pride reach did not stack to rank five");
+                Check(progression.Stack(Upgrade.ShamanStone) == 5 && Math.Abs(progression.SpellSizeMultiplier - 1.25f) < 0.001f,
+                    "Shaman Stone size did not stack to rank five");
+                Check(progression.QuickSlashRank == 3, "Quick Slash did not unlock rank three");
+                foreach (int id in new[] { 13, 19, 32 }) progression.SetCharmEnabled(id, false);
+                Check(progression.PrideSizeMultiplier == 1f && progression.SpellSizeMultiplier == 1f && progression.QuickSlashRank == 0,
+                    "Unequipped charms kept their ranked effects");
+                foreach (int id in new[] { 13, 19, 32 }) progression.SetCharmEnabled(id, true);
                 progression.Skip();
             }
         }
@@ -310,35 +420,11 @@ static class Program
             "Large enemy still intersects the floor");
         Check(SpawnSafety.FitHeight(37, 35, 39, 28, 38) < 36,
             "Flying enemy intersects the lowered roof");
-        int[] baseSizes = { 2, 2, 2, 3, 3, 2, 3, 3, 4, 3, 4, 4, 4, 5, 4, 5, 5, 5, 6, 4, 5, 6, 6, 6, 5 };
-        var campaign = TrialWaves.Create();
-        Check(campaign.Count == 47, "Boss finale missing");
-        for (int i = 0; i < baseSizes.Length; i++)
-        {
-            Check(campaign[i].EnemyCount == (baseSizes[i] * 3 + 1) / 2 + (i == 9 ? 1 : 0), "Wave did not gain 50% rounded-up reinforcements");
-            Check(campaign[i].Enemies.All(e => e.Kind != EnemyKind.GruzMother && e.Health == 0), "Regular wave gained a boss or non-native health");
-        }
-        Check(campaign[9].Enemies.Count(e => e.Kind == EnemyKind.GreatHopper) == 1
-            && campaign[9].Enemies.Count(e => e.Kind == EnemyKind.Hopper) == 3
-            && campaign[9].Enemies.Count(e => e.Kind == EnemyKind.Aspid) == 2, "Wave 10 must have one elite, three Hoppers and two Aspids");
-        Check(campaign.Take(16).SelectMany(w => w.Enemies).All(e => e.Kind != EnemyKind.PrimalAspid), "Primal Aspids appeared before wave 17");
-        Check(campaign[16].Enemies.Count(e => e.Kind == EnemyKind.PrimalAspid) == 5
-            && campaign[16].Enemies.All(e => e.Kind != EnemyKind.Aspid), "Wave 17 must replace all five Aspids with Primals");
-        foreach (var wave in campaign.Skip(17).Take(8))
-        {
-            var aspids = wave.Enemies.Where(e => e.Kind == EnemyKind.Aspid || e.Kind == EnemyKind.PrimalAspid).ToArray();
-            Check(aspids.Length > 0 && aspids.Where((e, index) => e.Kind != (index % 2 == 0 ? EnemyKind.PrimalAspid : EnemyKind.Aspid)).Count() == 0, "Late waves should alternate Primal and regular Aspids");
-        }
-        Check(campaign[25].Enemies.Count == 3 && campaign[25].Enemies.All(e => e.Kind == EnemyKind.GruzMother && e.Health == 0), "Wave 26 must contain three native-health Gruz Mothers");
-        Check(campaign.Skip(26).Take(20).All(w => w.Enemies.Any(e => e.Kind == EnemyKind.MantisWarrior || e.Kind == EnemyKind.WingedSentry || e.Kind == EnemyKind.HeavySentry)), "New chapter lacks advanced enemies");
-        Check(campaign[46].EnemyCount == 2 && campaign[46].Enemies.All(e => e.Kind == EnemyKind.BrokenVessel), "Fallback finale must contain two Broken Vessels");
-        Check(StageLayouts.SpikesForWave(26).Length == 0 && StageLayouts.SpikesForWave(27).Length == 0 && StageLayouts.SpikesForWave(46).Length == 0 && StageLayouts.SpikesForWave(47).Length == 0, "Spikes leaked into the opening chapter or boss finale");
-        VerifyStacking(); VerifyLevels(); VerifyImmediateRewards(); VerifySkipCampaign(); VerifyThorns(); VerifyWaveAnnouncements();
+        RosterExpectations.Verify(Check);
+        EnemyRecoveryChecks.Verify(Check);
+        VerifyStacking(); VerifyPlatformProgression(); VerifyLevels(); VerifyImmediateRewards(); VerifySkipCampaign(); VerifyShop(); VerifyThorns(); VerifyWaveAnnouncements();
         var roster = new Run();
         roster.Start(1);
-        Check(roster.CurrentWave.Enemies.All(e => e.Kind == EnemyKind.Crawlid), "Opening wave needs varied threats");
-        Check(TrialWaves.Create().Take(5).SelectMany(w => w.Enemies).All(e => e.Kind == EnemyKind.Crawlid || e.Kind == EnemyKind.Vengefly), "Tutorial contains advanced enemies");
-        Check(TrialWaves.Create()[5].Title == "Broken Vanguard" && TrialWaves.Create()[24].Title == "The Heavy Crown", "Original formations were not retained after tutorial");
         Check(roster.WaveCount == 47, "Default trial must have 47 waves");
         // Full roster progression is verified kill-by-kill in VerifyLevels.
         Check(SpawnSafety.WarningSeconds == 0.2f, "Arrival warning must match the requested 200 ms");
@@ -347,10 +433,12 @@ static class Program
         Throws(() => run.Choose(Upgrade.Nail));
         Check(!run.EnemyKilled(run.WaveToken, 99), "Unknown enemy counted");
         long oldToken = run.WaveToken;
+        int openingEnemyCount = run.EnemiesRemaining;
         Check(run.EnemyKilled(oldToken, 0), "First kill missing");
         Check(!run.EnemyKilled(oldToken, 0), "Duplicate kill counted");
         run.EnemyKilled(oldToken, 1);
-        Check(run.Phase == RunPhase.ChoosingCard && run.EnemiesRemaining == 1, "Level-up must pause before the wave is cleared");
+        Check(run.Phase == RunPhase.ChoosingCard && run.EnemiesRemaining == openingEnemyCount - 2,
+            "Level-up must pause before the opening wave clears");
         run.EnemyKilled(oldToken, 2);
         Check(run.Phase == RunPhase.ChoosingCard, "Expected draft");
         Check(run.Offer.Count == 3 && run.Offer.Select(c => c.Id).Distinct().Count() == 3, "Bad draft");
@@ -359,6 +447,8 @@ static class Program
         Upgrade chosen = run.Offer[0].Id; run.Choose(chosen);
         Check(run.Stack(chosen) == 1, "Upgrade not applied");
         Check(!run.EnemyKilled(oldToken, 0), "Stale wave event counted");
+        cursors.GetOrCreateValue(run).Token = oldToken;
+        cursors.GetOrCreateValue(run).Index = 3;
         while (run.IsActive)
         {
             if (run.Phase == RunPhase.Combat) Clear(run);

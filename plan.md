@@ -1,3 +1,28 @@
+## Current work — 0.15.3
+
+Found native FSMActivator re-enabling the Vagabond room-deletion FSM. Neutralized
+its actions/transitions on trial copies and added reactivation regressions.
+Live wave-29 confirmation remains pending; see docs/playtest.md.
+
+## Current work — 0.15.2
+
+Disabled the Mossy Vagabond room-deletion FSM that aborted wave 29, added bounded
+missing-enemy recovery, and swapped six Husk Sentries for native Husk Guards.
+Tests/build pass; live acceptance remains pending. See docs/playtest.md.
+
+## Current work — 0.15.1
+
+Investigated the native wave-2 crash after Gruzzer arrivals. Cleared source-room
+battle/death targets on trial enemies and offspring; build and regression tests
+pass. In-game confirmation remains pending; see docs/playtest.md.
+
+## Current work — 0.15.0
+
+Replaced waves 1–35 with the requested exact roster and new titles. Preserved
+waves 36–47. Added 19 native enemy preloads, Hornet arena/death adaptation and
+Aspid Mother offspring ownership. Current formations and verification limits
+are recorded in docs/wave-roster.md; live gameplay acceptance remains pending.
+
 ## Current work — 0.12.0
 
 Kept all 47 wave definitions/base XP unchanged. Rewards now follow each level;

@@ -15,9 +15,11 @@ static class Program
     private static void Call(object value, string method) => value.GetType().GetMethod(method, BindingFlags.NonPublic | BindingFlags.Instance).Invoke(value, null);
     static void Main()
     {
+        RosterAdapterChecks.Verify(Check);
+        InventoryIdolChecks.Verify(Check);
         var arena = new ArenaController(); arena.Run.Start(1);
         HeroController.instance.transform.position = new Vector3(50, 3);
-        foreach (var kind in new[] { EnemyKind.Crawlid, EnemyKind.Hornhead, EnemyKind.Vengefly, EnemyKind.Aspid, EnemyKind.PrimalAspid, EnemyKind.Hopper, EnemyKind.GreatHopper, EnemyKind.MantisWarrior, EnemyKind.WingedSentry, EnemyKind.HeavySentry })
+        foreach (var kind in Enum.GetValues<EnemyKind>().Where(k => k != EnemyKind.GruzMother && k != EnemyKind.BrokenVessel && k != EnemyKind.HornetProtector))
         {
             var enemy = new GameObject(kind.ToString()); enemy.transform.position = new Vector3(36, 3);
             var hp = enemy.AddComponent<HealthManager>();
@@ -62,6 +64,7 @@ static class Program
             Check(start.MoveNext() && walker.LastGo == 0, "Walker was driven before native Start");
             start.MoveNext(); Check(walker.LastGo == 1, "Walker did not head toward Knight");
             if (kind == EnemyKind.WingedSentry) Check(fsm.Events.Contains("WAKE"), "Winged Sentry did not wake");
+            if (kind == EnemyKind.HuskGuard) Check(fsm.Events.Contains("ATTACK ALERT"), "Husk Guard did not wake");
             if (kind == EnemyKind.HeavySentry) Check(fsm.Events.Contains("ALERT"), "Heavy Sentry did not chase");
             if (kind == EnemyKind.PrimalAspid) Check(fsm.Events.SequenceEqual(new[] { "WAKE" }), "Primal did not wake on arrival");
             if (kind == EnemyKind.Crawlid)
@@ -148,6 +151,7 @@ static class Program
     private static void VerifyBell()
     {
         var arena = new ArenaController(); arena.Run.Start(1);
+        int openingCount = arena.Run.EnemiesRemaining;
         var obj = new GameObject("Bell"); var fsm = obj.AddComponent<PlayMakerFSM>(); fsm.FsmName = "Bell Control";
         var ring = new FsmState { Name = "Ring R", Actions = new FsmStateAction[] {
             new SendEventByName { sendEvent = new FsmString { Value = "STAG BELL RUNG" } }, new FsmStateAction() } };
@@ -156,11 +160,14 @@ static class Program
         Check(ring.Actions.Length == 1, "Trial bell can summon a stag");
         fsm.ActiveStateName = "Detect"; Time.time = 0; Call(bell, "Update");
         fsm.ActiveStateName = "Ring R"; Call(bell, "Update");
-        Check(arena.Run.CurrentWave.Number == 2 && arena.Run.EnemiesRemaining == 6, "Bell discarded the opening wave");
+        Check(arena.Run.CurrentWave.Number == 2 && arena.Run.EnemiesRemaining == openingCount + arena.Run.CurrentWave.EnemyCount,
+            "Bell discarded the opening wave");
+        int stackedCount = arena.Run.EnemiesRemaining;
         Time.time = 1; Call(bell, "Update");
         Check(arena.Run.CurrentWave.Number == 2, "One ring called multiple waves");
         fsm.ActiveStateName = "Detect"; Call(bell, "Update"); fsm.ActiveStateName = "Ring L"; Call(bell, "Update");
-        Check(arena.Run.CurrentWave.Number == 3 && arena.Run.EnemiesRemaining == 9, "Repeated rings cannot stack waves");
+        Check(arena.Run.CurrentWave.Number == 3 && arena.Run.EnemiesRemaining == stackedCount + arena.Run.CurrentWave.EnemyCount,
+            "Repeated rings cannot stack waves");
         arena.Run.Defeat(); fsm.ActiveStateName = "Detect"; Call(bell, "Update");
         fsm.ActiveStateName = "Ring R"; Time.time = 2; Call(bell, "Update");
         Check(arena.Run.Phase == RunPhase.Defeat, "Bell revived an ended run");
@@ -353,7 +360,7 @@ static class Program
             layouts.Apply(6, 69, 103, 5, 86, log.Add);
             Check(!GameObject.All.Any(go => go.name.StartsWith("Gauntlet.Platform.") && go.activeInHierarchy), "Platform materialized across the Knight");
             layouts.Apply(9, 69, 103, 5, 72, log.Add);
-            layouts.Apply(26, 69, 103, 5, 72, log.Add);
+            layouts.Apply(25, 69, 103, 5, 72, log.Add);
             Check(!GameObject.All.Any(go => go.name.StartsWith("Gauntlet.Platform.") && go.activeInHierarchy), "Boss fight did not clear added platforms");
             layouts.Apply(27, 69, 103, 5, 81, log.Add);
             var spikes = GameObject.All.Where(go => go.name.StartsWith("Gauntlet.Spike.") && go.activeInHierarchy).ToArray();

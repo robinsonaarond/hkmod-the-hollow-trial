@@ -1,26 +1,29 @@
-# Character level balance — 0.13.0
+# Character level balance — 0.16.0
 
 Level 1 starts at 0 XP. Each level advance costs `10 * currentLevel` XP.
 Cumulative XP to reach level L is `5 * L * (L - 1)`. These formulas apply to
 every level; there is no per-level or per-wave threshold table in the rules.
 
-The unboosted campaign awards 11,565 XP. Exactly 43/47 waves grant one level; the remaining
-four grant zero or two. At every wave clear, level stays within one of wave
-number + 1. Final level is 48. Existing formations and reward logic are unchanged.
+The revised roster awards **9,990 XP** from **295 roster kills**, ending at
+**level 45** with **44 card choices** when no bonuses are used. Existing enemy
+XP values and the level formula are unchanged. New enemies receive provisional
+XP values in `EnemyExperience`; the full table is in the README. Balancing those
+values against the new combat difficulty remains a playtest task. The old claim
+that 43/47 waves grant exactly one level no longer applies.
 
 | Cleared wave | Level | Total XP | Cost from current level to next |
 | ---: | ---: | ---: | ---: |
-| 1 | 2 | 15 | 20 |
-| 5 | 5 | 140 | 50 |
-| 10 | 12 | 695 | 120 |
-| 15 | 17 | 1425 | 170 |
-| 20 | 22 | 2430 | 220 |
-| 25 | 27 | 3545 | 270 |
-| 30 | 31 | 4870 | 310 |
-| 35 | 36 | 6500 | 360 |
-| 40 | 41 | 8390 | 410 |
-| 45 | 46 | 10565 | 460 |
-| 47 | 48 | 11565 | 480 |
+| 1 | 3 | 35 | 30 |
+| 5 | 8 | 345 | 80 |
+| 10 | 13 | 805 | 130 |
+| 15 | 17 | 1510 | 170 |
+| 20 | 21 | 2155 | 210 |
+| 25 | 26 | 3320 | 260 |
+| 30 | 28 | 4050 | 280 |
+| 35 | 31 | 4925 | 310 |
+| 40 | 37 | 6815 | 370 |
+| 45 | 42 | 8990 | 420 |
+| 47 | 45 | 9990 | 450 |
 
 The cost column is the entire level's cost, before subtracting XP already earned
 within the current level. HUD XP remains the cumulative total.

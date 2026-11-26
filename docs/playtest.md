@@ -1,3 +1,106 @@
+# Vagabond activation fix — 0.15.3
+
+The 0.15.2 log records repeated MossyVagabond respawns followed by ReturnToHall
+at wave 29. This was the bounded recovery exit, not a native process crash.
+The user's screen flash/exit followed this return path.
+
+Inspection of the installed Assembly-CSharp.dll shows FSMActivator.Awake caches
+all attached PlayMakerFSMs, and Activate enables each cached FSM (including the
+room-deletion FSM). The selected Vagabond has this component. Disabling the
+room-deletion FSM was therefore insufficient; the previous regression tests
+checked only its initial enabled flag and missed reactivation.
+
+0.15.3 clears all actions and transitions of the dedicated Check/Destroy machine
+on instantiated Vagabonds, then disables it. Native activation can enable it but
+cannot restore its deletion actions. The separate Attack FSM, HP and animation
+activation remain intact; the shared preload is not changed. Regression tests
+exercise resolved/empty/null save-variable bindings, repeated native-style
+reactivation and execution of every deletion state, including both DestroySelf
+and ActivateGameObject effects. Husk Guards and the requested roster are retained.
+
+Pending live confirmation: both wave-29 Vagabonds remain visible, attack, die
+normally and permit wave 30 to start without recovery messages. The two-retry
+fallback remains for unrelated missing-enemy faults; its limit was not raised.
+
+# Wave-29 recovery and Husk Guards — 0.15.2
+
+Observed: 0.15.1 completed the Gruzzer encounters and reached wave 29. The first
+Mossy Vagabond spawned, then the trial's missing-enemy guard aborted the run.
+The player's report of free movement but no spells/spawns is consistent with
+that abort restoring the original loadout while leaving the Knight in the arena.
+
+Fix: disable the native Vagabond Check/Destroy FSM by its verified action layout,
+not the pre-initialization Value of its named PlayerData string. Keep its native
+Attack FSM. Regression cases cover resolved, empty and null save-variable values.
+
+Recovery: wait 0.5 combat seconds before replacing a missing object, preserve its
+original wave token/index and observed HP, and grant no XP for disappearance.
+Allow at most two replacements, then return to the hall. Log kind, wave, slot
+and attempt so any recurrence can be traced. Existing queued arrivals remain.
+
+Husk Guard: replace Sentries in waves 10 (1), 11 (2), 15 (2), 20 (1). Preload
+Crossroads_21/non_infected_event/Zombie Guard, verified in installed scene assets
+with HealthManager, native 70 HP and a solid body. Retain 40 XP per Guard so the
+roster's 9,990 base XP total and level-45 finish remain unchanged.
+
+Tests: rules, loadout and encounter suites pass, including recovery grace,
+paused time, health retention, bounded retries, original-slot kill accounting,
+Guard counts/wake event and independent Vagabond combat/deletion FSMs.
+Pending live: both wave-29 Vagabonds survive arrival, fight, and die normally;
+wave 30 follows; Guards swing/stomp correctly at waves 10/11/15/20. Check retry,
+F7 exit, card choices and spell controls after each encounter.
+
+Saved diagnostic logs: .local/diagnostics/wave29-0.15.1/.
+
+# Crash fix — 0.15.1
+
+The 0.15.0 run reached wave 2 and spawned both Gruzzers before a native crash.
+Player.log ends in GameObject.GetComponentsInternal → FSMUtility.LocateFSM →
+HealthManager.TakeDamage. Inspection of the installed HealthManager shows the
+Battle Control lookup in its death path. The selected Crossroads_04 Gruzzer's
+serialized HealthManager references that room's Battle Scene (object 515).
+This is strong evidence for a stale source-room reference; a live retest is
+still required to confirm resolution.
+
+TrialEnemyOwnership clears battleScene, marks the source room already notified,
+and clears serialized/cached KILLED targets before each roster enemy activates.
+Aspid offspring receive the same cleanup. No inspection of the stale Unity
+object is needed. Native HP and the trial's own OnDeath subscription are retained.
+
+Validation: 295,323 rules assertions, 4,835 loadout assertions and 993 encounter
+assertions pass. The macOS Release build succeeds; NuGet vulnerability metadata
+remains unavailable. Regression checks cover stale room targets, repeat calls,
+preserved HP/death subscriptions and summoned enemies. Original crash logs are
+saved locally under .local/diagnostics/wave-2-0.15.0/.
+
+Pending live acceptance: restart with 0.15.1, damage and kill both wave-2 Gruzzers,
+advance into wave 3, then repeat on retry. Also check Gruzzers in waves 4 and 24.
+
+# Current acceptance — 0.15.0 roster replacement
+
+- Automated: exact first 35 formations and unchanged waves 36–47, native HP,
+  complete XP coverage, full-run progression, lifecycle and encounter adapters.
+- Asset audit: all 19 new preload paths exist in game 1.5.78.11833, each with
+  HealthManager and solid body geometry. Names match English journal resources.
+- Build: macOS legacy game/API reference check and Release build succeed.
+- Pending live: cold launch with expanded preloads; confirm no missing-preload
+  errors, then verify all arrivals match [the wave list](wave-roster.md).
+- Waves 8, 13, 16 and 24: mothers actually hatch, native caps work, offspring
+  disappear on mother death/abort/retry, and no offspring XP/Geo is awarded.
+- Waves 26–35: check Mosscreep wake-up, Moss Knight attacks, Squit flight,
+  Obble shots, Vagabond behavior on an infected-Crossroads save, Loodle movement
+  and Spiny Husk volleys. Verify gas/projectiles clear on death/abort/retry.
+- Waves 30 and 35: Hornet appears on both sides, flourishes, takes damage,
+  jumps/dashes/throws within the trial bounds, and cannot trigger dream return,
+  completion flags or music changes. Ring forward to overlap both Hornets and
+  check each copy's needle and death sequence remain independent.
+- Complete wave 47 after defeating Hornet earlier: victory must not wait forever
+  on a landed Hornet corpse. Test defeat, F7 exit and retry with a backed-up save.
+- Reassess combat difficulty and reward pacing: 9,990 base XP → level 45;
+  skipping every choice without ringing yields level 124 in simulation.
+
+The following entries are historical validation records for earlier rosters.
+
 # Version 0.14.0 — health animation, visible roof, badge and wave feedback
 
 Changes:

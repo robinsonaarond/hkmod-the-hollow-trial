@@ -20,6 +20,25 @@ namespace Gauntlet.Core
                 case EnemyKind.GreatHopper: return 60;
                 case EnemyKind.GruzMother: return 100;
                 case EnemyKind.BrokenVessel: return 250;
+                case EnemyKind.Gruzzer: return 10;
+                case EnemyKind.WanderingHusk: return 15;
+                case EnemyKind.LeapingHusk: return 15;
+                case EnemyKind.HuskBully: return 15;
+                case EnemyKind.HuskWarrior: return 25;
+                case EnemyKind.AspidMother: return 30;
+                case EnemyKind.HuskGuard: return 40;
+                case EnemyKind.Baldur: return 15;
+                case EnemyKind.LesserMawlek: return 40;
+                case EnemyKind.Mosscreep: return 10;
+                case EnemyKind.Mosskin: return 15;
+                case EnemyKind.MossKnight: return 50;
+                case EnemyKind.Squit: return 15;
+                case EnemyKind.VolatileMosskin: return 20;
+                case EnemyKind.Obble: return 20;
+                case EnemyKind.MossyVagabond: return 40;
+                case EnemyKind.HornetProtector: return 200;
+                case EnemyKind.Loodle: return 25;
+                case EnemyKind.SpinyHusk: return 25;
                 default: throw new ArgumentOutOfRangeException(nameof(kind));
             }
         }

@@ -38,7 +38,7 @@ namespace Gauntlet.Core
         {
             if (number < 1) throw new ArgumentOutOfRangeException(nameof(number));
             // Baseline training, elite gates, and final boss retain an open floor.
-            return number <= 5 || number == 26 || number >= 47 ? Open : Rotation[(number - 6) % Rotation.Length];
+            return number <= 5 || number == 25 || number == 30 || number == 35 || number >= 47 ? Open : Rotation[(number - 6) % Rotation.Length];
         }
     }
 }

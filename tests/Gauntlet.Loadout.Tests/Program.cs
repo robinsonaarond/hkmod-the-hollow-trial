@@ -44,6 +44,12 @@ static class Program
         {
             loadout.Begin(run);
             Check(pd.health == 5 && pd.maxHealthBase == 5 && pd.maxHealth == 5 && pd.healthBlue == 0, "Starting health not reset");
+            pd.geo = 745;
+            pd.health = 4;
+            Check(loadout.MissingShopMask(run), "A missing red mask was not eligible for purchase");
+            loadout.HealShopMask(run);
+            Check(pd.health == 5 && !loadout.MissingShopMask(run) && ModHooks.Save().playerData.geo == 745,
+                "Shop healing did not fill a red mask or save the changed Geo balance");
             Check(shownHealth == 5 && shownMax == 5, "HUD was refreshed before the baseline health was applied");
             Check(pd.nailDamage == 5 && pd.nailSmithUpgrades == 0 && pd.heartPieces == 0, "Original upgrade progression leaked");
             Check(pd.equippedCharms.Count == 0 && !pd.equippedCharm_23 && !pd.equippedCharm_32 && !pd.hasCharm && !pd.gotCharm_32, "Original charms remained active/available");
@@ -94,6 +100,9 @@ static class Program
             Check(run.CharmIds.Count == Cards.All.Count(c => c.CharmId != 0), "Native adapter test did not exercise all charm boons");
             Check(pd.equippedCharm_27 && !run.CanFocus && pd.joniHealthBlue == (int)((run.MaximumMasks + 2) * 1.4f), "Joni conversion or Focus restriction failed");
             pd.healthBlue = 1;
+            loadout.HealShopMask(run);
+            Check(pd.health == 1 && pd.healthBlue == 2, "One-mask purchase did not replenish one Joni mask");
+            pd.healthBlue = 1;
             int clears = run.ClearedWaveCount;
             while (run.IsActive && run.ClearedWaveCount == clears)
             {
@@ -101,8 +110,10 @@ static class Program
                 else Clear(run);
             }
             loadout.RepairFragileCharms(run);
-            Check(pd.healthBlue == (run.ClearedWaveCount % 5 == 0 ? pd.joniHealthBlue - 1 : 1), "Joni did not follow five-wave refill milestones");
-            Check(run.Stack(Upgrade.Kingsoul) == 1 && pd.equippedCharm_36, "Kingsoul did not appear as a one-rank boon");
+            // Clear can pass multiple waves before the next level-up.
+            Check(pd.healthBlue == (run.ClearedWaveCount / 5 > clears / 5 ? pd.joniHealthBlue - 1 : 1),
+                "Joni did not follow five-wave refill milestones");
+            Check(run.Stack(Upgrade.Kingsoul) > 0 && pd.equippedCharm_36, "The earned Kingsoul ranks did not equip the boon");
             Check(run.OwnedCharmIds.All(id => (bool)typeof(PlayerData).GetField("gotCharm_" + id).GetValue(pd))
                 && pd.hasCharm && pd.charmsOwned == run.OwnedCharmIds.Count, "Earned charms are missing from native inventory");
             pd.health = 1; pd.healthBlue = 1; pd.MPCharge = 44;
@@ -146,6 +157,7 @@ static class Program
             Check(menuSave.playerData.equippedCharms.SequenceEqual(new[] { 23, 32 }) && menuSave.playerData.gotCharm_32,
                 "Menu changes leaked into the saved original loadout");
             run.Abandon(); loadout.Restore();
+            Check(pd.geo == 745, "Restoring the run loadout rolled back the shop wallet");
             foreach (var pair in originalAbilities) Check(Equals(typeof(PlayerData).GetField(pair.Key).GetValue(pd), pair.Value), "Exit lost ability/fragile status: " + pair.Key);
             Check(pd.health == 9 && pd.maxHealth == 11 && pd.healthBlue == 4, "Restore lost health or blue masks after native refresh");
             Check(shownHealth == 9 && shownMax == 11, "Original HUD maximum was not restored");

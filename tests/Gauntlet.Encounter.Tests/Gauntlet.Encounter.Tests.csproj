@@ -8,12 +8,17 @@
     <Compile Include="../../src/Gauntlet.Mod/BrokenVessel.cs" Link="BrokenVessel.cs" />
     <Compile Include="../../src/Gauntlet.Mod/WaveBell.cs" Link="WaveBell.cs" />
     <Compile Include="../../src/Gauntlet.Mod/EnemyEngagement.cs" Link="EnemyEngagement.cs" />
+    <Compile Include="../../src/Gauntlet.Mod/HornetProtector.cs" Link="HornetProtector.cs" />
+    <Compile Include="../../src/Gauntlet.Mod/TrialEnemyOwnership.cs" Link="TrialEnemyOwnership.cs" />
+    <Compile Include="../../src/Gauntlet.Mod/AspidBrood.cs" Link="AspidBrood.cs" />
     <Compile Include="../../src/Gauntlet.Mod/NativeBoss.cs" Link="NativeBoss.cs" />
+    <Compile Include="../../src/Gauntlet.Mod/TrialProgress.cs" Link="TrialProgress.cs" />
     <Compile Include="../../src/Gauntlet.Mod/SoulTyrantArena.cs" Link="SoulTyrantArena.cs" />
     <Compile Include="../../src/Gauntlet.Mod/ArenaCeiling.cs" Link="ArenaCeiling.cs" />
     <Compile Include="../../src/Gauntlet.Mod/ArenaLayouts.cs" Link="ArenaLayouts.cs" />
     <Compile Include="../../src/Gauntlet.Mod/UiClockSettings.cs" Link="UiClockSettings.cs" />
     <Compile Include="../../src/Gauntlet.Mod/BlueHealthHud.cs" Link="BlueHealthHud.cs" />
     <Compile Include="../../src/Gauntlet.Mod/HealthHud.cs" Link="HealthHud.cs" />
+    <Compile Include="../../src/Gauntlet.Mod/InventoryIdol.cs" Link="InventoryIdol.cs" />
   </ItemGroup>
 </Project>

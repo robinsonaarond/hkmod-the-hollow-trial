@@ -8,6 +8,7 @@ public sealed class PlayerData
 {
     public static PlayerData instance = new PlayerData();
     public float completionPercent = 0;
+    public int geo;
     public bool hasDash;
     public bool hasWalljump;
     public bool hasSuperDash;

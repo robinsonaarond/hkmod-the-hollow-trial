@@ -1,5 +1,4 @@
 using System;
-using System.IO;
 using System.Reflection;
 using Modding;
 using UnityEngine;
@@ -23,16 +22,17 @@ namespace Gauntlet.Mod
         private bool priorUnlock, priorLeverActive, selected, swapping, disposed;
         private object priorToggle;
         private Action<bool> changed;
-        private Texture2D art;
+        private Func<TrialProgress> progress;
         private Sprite idol;
         private GameObject idolObject;
         private bool attached, initializedPlaques;
         private Vector3 originalPosition, alternatePosition;
         public bool Selected => selected;
 
-        internal void Configure(BossStatue target, bool initialSelection, Action<bool> onChanged, bool nativeStartPending = true)
+        internal void Configure(BossStatue target, bool initialSelection, Action<bool> onChanged,
+            Func<TrialProgress> getProgress, Texture2D art, bool nativeStartPending = true)
         {
-            statue = target; selected = initialSelection; changed = onChanged;
+            statue = target; selected = initialSelection; changed = onChanged; progress = getProgress;
             stateKey = statue.statueStatePD;
             stateField = typeof(PlayerData).GetField(stateKey);
             if (string.IsNullOrEmpty(stateKey) || stateField == null || ToggleField == null || PendingSceneField == null || statue.statueDisplayAlt == null)
@@ -51,7 +51,7 @@ namespace Gauntlet.Mod
             gauntletScene.requireUnlock = false;
             foreach (string field in new[] { "tier1Scene", "tier2Scene", "tier3Scene" })
                 typeof(BossScene).GetField(field, BindingFlags.Instance | BindingFlags.NonPublic)?.SetValue(gauntletScene, null);
-            CreateIdol();
+            CreateIdol(art);
             ModHooks.GetPlayerVariableHook += ReadState;
             ModHooks.SetPlayerVariableHook += WriteState;
             ModHooks.LanguageGetHook += Translate;
@@ -69,16 +69,8 @@ namespace Gauntlet.Mod
             changed?.Invoke(selected);
             if (!nativeStartPending) { lever.SetOwner(statue); lever.SetState(true); }
         }
-        private void CreateIdol()
+        private void CreateIdol(Texture2D art)
         {
-            using (var input = typeof(GauntletPodium).Assembly.GetManifestResourceStream("Gauntlet.idol.png"))
-            using (var bytes = new MemoryStream())
-            {
-                if (input == null) throw new InvalidOperationException("Gauntlet idol artwork missing.");
-                input.CopyTo(bytes); art = new Texture2D(2, 2, TextureFormat.RGBA32, false);
-                if (!art.LoadImage(bytes.ToArray())) throw new InvalidOperationException("Cannot decode gauntlet idol.");
-            }
-            art.filterMode = FilterMode.Bilinear;
             // A bottom pivot places the sculpture on the existing stone plinth.
             idol = Sprite.Create(art, new Rect(0, 0, art.width, art.height), new Vector2(0.5f, 0.05f), art.height / 4.8f);
             idolObject = new GameObject("Gauntlet.Idol");
@@ -110,11 +102,7 @@ namespace Gauntlet.Mod
         private object ReadState(Type type, string name, object value)
         {
             if (disposed || name != stateKey || !(value is BossStatue.Completion completion)) return value;
-            if (selected)
-            {
-                completion = BossStatue.Completion.None;
-                completion.isUnlocked = true; completion.hasBeenSeen = true;
-            }
+            if (selected) return progress().StatueCompletion(true);
             completion.usingAltVersion = selected;
             return completion;
         }
@@ -156,9 +144,8 @@ namespace Gauntlet.Mod
         private void UpdatePlaques()
         {
             if (statue == null) return;
-            // Use the same real completion data as the Hall's entrance list.
-            // The selector's virtual None value must not hide the shared badge.
-            var actual = (BossStatue.Completion)stateField.GetValue(PlayerData.instance);
+            var actual = selected ? progress().StatueCompletion(true)
+                : (BossStatue.Completion)stateField.GetValue(PlayerData.instance);
             statue.regularPlaque.gameObject.SetActive(actual.isUnlocked || actual.completedTier1 || actual.completedTier2 || actual.completedTier3);
             statue.altPlaqueL.gameObject.SetActive(false);
             statue.altPlaqueR.gameObject.SetActive(false);
@@ -205,7 +192,6 @@ namespace Gauntlet.Mod
             ModHooks.LanguageGetHook -= Translate;
             if (idolObject != null) Destroy(idolObject);
             if (idol != null) Destroy(idol);
-            if (art != null) Destroy(art);
             if (gauntletScene != null) Destroy(gauntletScene);
         }
         private void OnDestroy() => Shutdown();

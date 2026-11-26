@@ -5,14 +5,17 @@
 A Hollow Knight gauntlet: fight 47 waves in Soul Tyrant’s Godhome arena and
 choose temporary upgrade cards whenever the Knight levels up.
 
-## Play version 0.14.0
+## Play version 0.16.1
+
+Hornet Protector appears on waves 30 and 35. She uses her native Godhome
+entrance and leaves the arena after defeat.
 
 Requires **Hollow Knight 1.5.78.11833** and **Modding API v77**. Use a save with
 Hall of Gods access; Godseeker save mode is not required.
 
 1. In the Hall of Gods, **strike the lever beside Gruz Mother’s podium**.
    The native swap animation reveals **The Hollow Trial** idol. F6 also toggles it.
-2. Inspect the trial idol and choose **Attuned**. It now leads to **Soul Tyrant’s arena**. The entry remains at Gruz Mother’s podium.
+2. Inspect the trial idol and choose a difficulty. The trial takes place in **Soul Tyrant’s arena**.
 3. After dream arrival, a three-second countdown starts the trial automatically.
    Your inherited equipment disappears with a brief pale screen flash and
    **ALL UPGRADES RESET** displayed for 1.5 seconds. Enemies wait until this cue ends.
@@ -56,25 +59,33 @@ statue completion. Pantheons remain outside the trial.
 
 ## Encounters and rewards
 
-There are **47 unchanged waves**. Card choices follow levels rather than waves. Five new introductory waves use only
-Crawlids and Vengeflies. The previous twenty formations follow at waves 6–25,
-with a single Great Hopper at wave 10 and elite gates at 15 and 20. Wave 10 has
-three regular Hoppers, two Aspid Hunters, and one Great Hopper arriving last.
-Wave 17 replaces all five Aspid Hunters with **Primal Aspids**. From wave 18,
-Aspid slots alternate Primal/regular, starting with Primal; a single slot uses
-a Primal. Both retain their own native HP and attack patterns, including the
-Primal’s three-shot spread. Other regular waves have **50% more enemies,
-rounded up**: 2 → 3, 3 → 5, 4 → 6, 5 → 8, and 6 → 9. Reinforcements repeat the
-start of each formation after its original arrivals. Wave 26 contains **three Gruz Mothers** with native attacks and health.
-Waves 1–25 retain their previous formations and progression.
+Sly sits in a booth on the upper left wall, level with the bell. Climb
+near him and press **Up** to open the shop and pause combat. Use the directional
+controls and Confirm to buy, or Cancel to leave.
 
-Waves **27–46** form a second chapter: Mantis Warriors, Winged Sentries and Heavy
-Sentries join Primal Aspids and Great Hoppers in increasingly large mixed groups.
-Platform layouts rotate; floor spike hazards are disabled to keep enemy arrivals clear.
-Wave **47** ends with **two Broken Vessels**. Failed Champion was not selected:
-his control FSM requires FK Floor, rubble, barrel and crack-pool objects from
-his own arena. Broken Vessel's bounds and attack heights follow this arena;
-his copied corpse cannot grant achievements or end the native Godhome challenge.
+- Sly spends Geo from the current save. Card prices start at **100 Geo** and
+  double after each paid card or **+10% XP** choice. Purchases do not spend a
+  level-up reward. The offers stay the same until a card or XP choice is bought.
+- A refill costs **500 Geo per missing mask** and leaves card prices alone.
+- Any purchase switches that run to a **5,000 Geo** victory payout, credited
+  directly to the save's purse. Browsing is free.
+- A win without purchases records the selected difficulty on the trial idol.
+  The first Attuned win also adds the **Hollow Trial Idol** to the Inventory
+  tab. Press **Up** from the top gear row or the mask shards to inspect it.
+  Difficulty records and the idol are specific to the save slot.
+
+There are **47 waves**. Waves **1–35** use the updated roster with exact enemy
+counts and new titles; [the full wave list](docs/wave-roster.md) records every
+formation. Waves 1–24 build through the Crossroads enemies, Lesser Mawleks,
+Hoppers and Primal Aspids. Wave **25** contains **three Gruz Mothers**.
+Waves **26–35** introduce Greenpath and garden enemies, including **Hornet
+Protector at waves 30 and 35**. Aspid Mothers can hatch native offspring; those
+babies give no XP/Geo, do not add roster kills, and disappear with their mother.
+
+Waves **36–46** retain the existing Mantis Warrior, sentry and Great Hopper
+formations. Wave **47** still ends with **two Broken Vessels**. Card choices
+follow levels rather than wave clears. There is no automatic reinforcement
+multiplier or conversion of regular Aspids into Primals.
 
 **Enemy HP is preserved from each native prefab**, with no escalating health
 multipliers. More enemies and mixed formations supply the later pressure.
@@ -110,7 +121,7 @@ on retry and removed on exit/unload. See [geometry evidence](docs/arena-geometry
 ## Changing stage layouts
 
 Platforms change between waves, using native Godhome floating-platform art and
-solid collision. The first five waves stay open. Waves 6–25 cycle through:
+solid collision. The first five waves stay open. From wave 6, ordinary waves cycle through:
 
 1. **Center Dais:** one wide platform, 3.8 units above the floor.
 2. **Split Steps:** two small platforms, 3.5 units high.
@@ -118,7 +129,7 @@ solid collision. The first five waves stay open. Waves 6–25 cycle through:
 4. **Twin Balconies:** two wide platforms, four units high.
 5. **Open Stage:** clear floor, used for the elite gates.
 
-The final boss is also open. Platforms stay away from entrances and are skipped
+Gruz Mothers at wave 25, Hornet at waves 30 and 35, and the final boss are open. Platforms stay away from entrances and are skipped
 if they would materialize across the Knight. All planned heights are within the
 basic-jump design limit; movement cards are optional. Old platform collision is
 removed before the next layout; the ordinary arena floor remains underneath.
@@ -149,11 +160,12 @@ run. The character starts at level 1. Advancing from level L costs 10 × L XP;
 reaching level L requires 5 × L × (L − 1) total XP. Levels display progression
 and grant one upgrade choice for each level gained. There are no automatic stat bonuses.
 
-With no bell or skip bonuses, enemy XP gives exactly one level on 43 of 47 waves. The other four
-waves grant zero or two; the level after every cleared wave stays within one
-of wave number + 1. Unboosted completion yields 11,565 XP, level 48 and 47 card choices. Bell rings
-grant no XP directly; XP and levels are awarded from kills using current bonuses. See
-[the level balance record](docs/experience-levels.md).
+With no bell or skip bonuses, the revised roster yields **9,990 XP**, **level
+45**, and **44 card choices** from 295 roster kills. The XP curve and existing
+enemies' XP values are unchanged; new enemies have provisional values listed
+below. The previous near-one-level-per-wave balance no longer applies. Bell
+rings grant no XP directly; XP and levels are awarded from kills using current
+bonuses. See [the level balance record](docs/experience-levels.md).
 
 Temporary and permanent bonuses appear below Level/XP. Both bonuses stack
 **additively**: kill XP = base enemy XP × (100 + temporary% + permanent%) / 100.
@@ -180,12 +192,30 @@ Joni refills at five-wave milestones.
 | Great Hopper | 60 |
 | Gruz Mother | 100 |
 | Broken Vessel | 250 |
+| Gruzzer | 10 |
+| Wandering Husk | 15 |
+| Leaping Husk | 15 |
+| Husk Bully | 15 |
+| Husk Warrior | 25 |
+| Aspid Mother | 30 |
+| Husk Guard | 40 |
+| Baldur | 15 |
+| Lesser Mawlek | 40 |
+| Mosscreep | 10 |
+| Mosskin | 15 |
+| Moss Knight | 50 |
+| Squit | 15 |
+| Volatile Mosskin | 20 |
+| Obble | 20 |
+| Mossy Vagabond | 40 |
+| Hornet Protector | 200 |
+| Loodle | 25 |
+| Spiny Husk | 25 |
 
 ## Cards and loadout
 
-The pool has **53 cards, including 31 charm boons**. Charms activate without a
-notch cost and show native charm icons. This is a combat-focused selection;
-the inventory/map/Geo utility charms are not all in the pool.
+The pool has **108 ranks across 52 upgrade families, including 31 charm
+boons**. Charms activate without a notch cost and show native charm icons.
 
 | Upgrade | Effect and cap |
 | --- | --- |
@@ -200,7 +230,13 @@ the inventory/map/Geo utility charms are not all in the pool.
 | Fragile Strength | Native 50% nail damage bonus. Breaks when a hit costs health; repairs when the wave clears. |
 | Fragile Heart | Two extra masks. Breaks on health loss, removing their capacity; wave clear repairs it and restores those two masks. |
 | Joni’s Blessing | Initial native blue-mask conversion, then replenishment after 5, 10, 15, … total cleared waves. Bell calls, card choices, ordinary wave clears and inventory redraws preserve remaining HP. Focus and Respite healing are disabled. |
-| Kingsoul | Native passive Soul regeneration, one rank, no notch cost. Uses completed Kingsoul rather than Void Heart during the run. |
+| Kingsoul | Three ranks. Regenerates Soul at 1×, 2×, and 3× the normal Kingsoul rate. |
+| Isma’s Tear | Three ranks. Grants acid immunity at rank 1 and gives a 35%, 70%, or 100% chance per contact to evade Aspid shots and Lesser Mawlek globs or puddles. |
+| Crystal Heart | Three ranks. Charges in 70%, 45%, or 20% of the normal time. Damage scales from approximately one-third to two-thirds to the full damage of a regular nail hit. |
+| Sprintmaster | Four ranks. Native charm speed at rank 1, then +20%, +40%, and +60% ground speed relative to rank 1. |
+| Dashmaster | Three ranks. Native charm at rank 1, two air dashes at rank 2, and three air dashes with hold-to-chain at rank 3. |
+| Shade Cloak | Four ranks. Native recharge, then 60% and 30% of native recharge, then 0.05 seconds. |
+| Sharp Shadow | Four ranks. Each rank adds 15% dash distance and 25% damage relative to the native Sharp Shadow charm. |
 | Baldur Shell | Native Focus protection, renewed each wave. |
 
 Mantis Claw is granted at run start and removed from the card pool.
@@ -416,6 +452,36 @@ then verifies copied file hashes. It is not a first-time loader installer.
   building only creates artifacts and does not install them into the game.
 
 ## Verification and limits
+
+Version 0.15.5 explicitly enables Hornet Protector's renderer, body collider
+and physics on waves 30 and 35 before her opening animation. Her spawn uses
+the trial's foreground depth. Live verification is pending.
+
+Version 0.15.4 prepares Mossy Vagabonds while inactive. If a Vagabond still
+disappears through two respawns, a Moss Knight takes its place with the slot's
+remaining HP and XP reward. Mark of Pride and Shaman Stone have five ranks.
+Quick Slash has three ranks, with hold-to-swing at rank three.
+
+Version 0.15.3 neutralizes the Vagabond's room-deletion actions and transitions
+on each trial copy. In 0.15.2 its native FSMActivator re-enabled the disabled
+machine, causing repeated respawns and a forced hall return. Regression checks
+now simulate repeated reactivation; in-game confirmation is pending.
+
+Version 0.15.2 fixes the wave-29 Mossy Vagabond's save-dependent self-deletion.
+Unexpected missing enemies are replaced in their original roster slot after a
+short grace period, retaining observed HP and awarding no XP for disappearance.
+After two unsuccessful replacements the trial returns to the hall. Husk Guards
+replace the six Husk Sentries in waves 10, 11, 15 and 20; counts and XP stay the
+same, while the Guards use their native 70 HP and attacks. Live retesting of
+wave 29 and the Guard encounters remains pending.
+
+Version 0.15.1 clears original-room battle/death targets from trial enemies and
+hatchlings. This addresses the wave-2 Gruzzer crash path found in the native
+crash log. The build and regression tests pass; an in-game retest is pending.
+
+Version 0.15.0 replaces waves 1–35 and adds 19 enemy types. Roster and adapter
+tests pass and the macOS build succeeds; live acceptance of the new enemies,
+Aspid Mother offspring and Hornet encounters remains pending.
 
 The user confirmed version 0.6.0’s arena and progression changes worked.
 Version 0.9.0 restored native boss death effects, victory confirmation, equal

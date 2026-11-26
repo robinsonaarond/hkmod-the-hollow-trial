@@ -226,6 +226,18 @@ namespace Gauntlet.Mod
             if (HeroController.instance != null) HeroController.instance.AddHealth(0);
             PublishHealth();
         }
+        internal bool MissingShopMask(Run run)
+        {
+            if (!Active || owner.health <= 0) return false;
+            return run.IsCharmEnabled(27) ? owner.healthBlue < Math.Max(0, owner.joniHealthBlue - 1)
+                : owner.health < owner.maxHealth;
+        }
+        internal void HealShopMask(Run run)
+        {
+            if (!MissingShopMask(run)) return;
+            if (!run.IsCharmEnabled(27)) HeroController.instance.AddHealth(1);
+            else { owner.healthBlue++; RefreshHealth(); }
+        }
         private void ProtectSave(SaveGameData save)
         {
             if (!Active || save == null || !ReferenceEquals(save.playerData, owner)) return;

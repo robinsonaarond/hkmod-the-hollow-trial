@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using Gauntlet.Core;
@@ -17,7 +18,7 @@ namespace Gauntlet.Mod
         private readonly RewardTransition reward = new RewardTransition();
         private readonly VictoryTransition victory = new VictoryTransition();
         internal bool UpdatingLoadoutHealth => loadout != null && loadout.Active && loadout.Refreshing;
-        internal bool ProtectingKnight => ownsRoom && (InventoryOpen || Run.Phase == RunPhase.ChoosingCard || Run.Phase == RunPhase.Victory);
+        internal bool ProtectingKnight => ownsRoom && (shopOpen || InventoryOpen || Run.Phase == RunPhase.ChoosingCard || Run.Phase == RunPhase.Victory);
         internal const string HallScene = "GG_Workshop";
         internal const string ArenaScene = "GG_Soul_Tyrant";
         private readonly List<Enemy> enemies = new List<Enemy>();
@@ -30,12 +31,24 @@ namespace Gauntlet.Mod
         private Action<string> report;
         private HeroController controlledHero;
         private CardPresentation cards;
+        private InventoryIdol inventoryIdol;
+        private Texture2D idolArt;
         private RunLoadout loadout;
         private GauntletPodium podium;
+        private readonly SlyShop shop = new SlyShop();
+        private GameObject slyTemplate;
+        private Func<TrialProgress> progress;
+        private bool shopOpen;
+        private int shopSelection, difficulty;
+        private string victoryReward;
         private bool gauntletSelected;
         private int selected, nextSeed = 1;
-        private bool InventoryOpen => ownsRoom && Run.IsActive &&
+        private bool NativeInventoryOpen =>
             GameManager.instance?.inventoryFSM?.FsmVariables.FindFsmBool("Open")?.Value == true;
+        private bool InventoryOpen => ownsRoom && Run.IsActive && NativeInventoryOpen;
+        private float BellHeight => ceiling.Top - 1.8f;
+        private bool CanOpenShop => Ready && Run.Phase == RunPhase.Combat && !InventoryOpen &&
+            Time.time - resetAt >= 1.5f && shop.IsNearby(HeroController.instance?.transform);
         private sealed class Arrival
         {
             public EncounterEnemy Definition;
@@ -54,6 +67,8 @@ namespace Gauntlet.Mod
         private readonly BlueHealthHud blueHealthHud = new BlueHealthHud();
         private readonly BenchlessCharms charmMenu = new BenchlessCharms();
         private readonly CardFreeze cardFreeze = new CardFreeze();
+        private CombatCharmEffects combatCharms;
+        private RankedUpgradeEffects rankedUpgrades;
         private readonly HashSet<ParticleSystemRenderer> hiddenCardParticles = new HashSet<ParticleSystemRenderer>();
         private readonly TrialHud hud = new TrialHud();
         private long spawnedToken = -1;
@@ -66,11 +81,22 @@ namespace Gauntlet.Mod
             public GameObject Corpse;
             public HealthManager.DeathEvent Callback;
             public bool Killed;
+            public bool UsingVagabondFallback;
+            public Arrival Arrival;
+            public EnemyRecovery Recovery;
         }
-        internal void Configure(Dictionary<EnemyKind, GameObject> prefabs, Dictionary<PlatformKind, GameObject> platforms, Action<string> log)
+        internal void Configure(Dictionary<EnemyKind, GameObject> prefabs, Dictionary<PlatformKind, GameObject> platforms,
+            GameObject sly, Func<TrialProgress> getProgress, Action<string> log)
         {
+            slyTemplate = sly;
+            progress = getProgress;
             stageTemplates = platforms; templates = prefabs; layouts = new ArenaLayouts(platforms); report = log; loadout = new RunLoadout(HealthHud.Refresh); cards = new CardPresentation();
+            inventoryIdol = new InventoryIdol(LoadIdolArtwork, report);
             inventoryUi = new InventoryPauseUi(() => ownsRoom && (InventoryOpen || Run.Phase == RunPhase.ChoosingCard) && !GameManager.instance.isPaused);
+            combatCharms = new CombatCharmEffects(Run, () =>
+                ownsRoom && Run.Phase == RunPhase.Combat && !InventoryOpen && Time.timeScale > 0f);
+            rankedUpgrades = new RankedUpgradeEffects(Run, () =>
+                ownsRoom && Run.Phase == RunPhase.Combat && !InventoryOpen && !shopOpen && Time.timeScale > 0f);
             arrivalPuff = ArrivalMarker.Resolve(prefabs[EnemyKind.GruzMother]);
             ModHooks.BeforeSceneLoadHook += BeforeSceneLoad;
             UnitySceneManager.sceneLoaded += SceneLoaded;
@@ -79,7 +105,11 @@ namespace Gauntlet.Mod
         }
         private string BeforeSceneLoad(string scene)
         {
-            if (scene != ArenaScene) loadout?.Restore();
+            if (scene != ArenaScene)
+            {
+                combatCharms?.RestoreAttachedSpells();
+                loadout?.Restore();
+            }
             takingOver = armed && scene == ArenaScene && podium != null && podium.OwnsPendingChallenge && !BossSequenceController.IsInSequence;
             if (!takingOver && scene != HallScene) armed = false;
             return scene;
@@ -113,7 +143,7 @@ namespace Gauntlet.Mod
             podium = target.gameObject.AddComponent<GauntletPodium>();
             try
             {
-                podium.Configure(target, gauntletSelected, PodiumModeChanged, nativeStartPending);
+                podium.Configure(target, gauntletSelected, PodiumModeChanged, progress, LoadIdolArtwork(), nativeStartPending);
                 report?.Invoke("Gruz gauntlet lever and alternate idol installed.");
             }
             catch (Exception error)
@@ -122,14 +152,18 @@ namespace Gauntlet.Mod
                 podium.Shutdown(); Destroy(podium); podium = null;
             }
         }
+        private Texture2D LoadIdolArtwork() => idolArt ?? (idolArt = EmbeddedArt.Load("Gauntlet.idol.png"));
         private void PodiumModeChanged(bool selectedMode)
         {
             gauntletSelected = selectedMode; armed = selectedMode;
-            message = selectedMode ? "The Hollow Trial selected. Challenge the idol on Attuned; return here to retry."
+            message = selectedMode ? "The Hollow Trial selected. Choose a difficulty at the idol."
                 : "Gruz Mother selected. Strike the lever beside her podium to reveal The Hollow Trial.";
         }
         private void SceneChanged(UScene from, UScene to)
         {
+            shopOpen = false;
+            shop.Dispose();
+            combatCharms?.RestoreAttachedSpells();
             loadout?.Restore();
             charmMenu.Restore(); inventoryUi?.Restore(); blueHealthHud.Restore(); RestoreCardTime(); controlledHero = null; reward.Cancel(); victory.Cancel(); layouts?.Clear(); ClearBell();
             if (Run.IsActive) Run.Abandon();
@@ -154,8 +188,10 @@ namespace Gauntlet.Mod
             (BossSceneController.Instance == null || BossSceneController.Instance.HasTransitionedIn);
         private void Tick()
         {
+            inventoryIdol.Sync(GameManager.instance?.inventoryFSM, progress?.Invoke()?.Attuned == true);
+            combatCharms.UpdateAttachedSpells();
             if (!Run.IsActive) waveNotice.Cancel();
-            waveNotice.Advance(Time.unscaledDeltaTime, Run.Phase != RunPhase.Combat || InventoryOpen
+            waveNotice.Advance(Time.unscaledDeltaTime, Run.Phase != RunPhase.Combat || InventoryOpen || shopOpen
                 || GameManager.instance == null || GameManager.instance.isPaused || Time.time - resetAt < 1.5f);
             if (ownsRoom && Run.IsActive)
             {
@@ -177,7 +213,7 @@ namespace Gauntlet.Mod
             {
                 if (victory.Advance(Time.unscaledDeltaTime, !Ready, enemies.All(e => NativeBoss.DeathFinished(e.Corpse))))
                 {
-                    CleanupEnemies(); layouts?.Clear(); ClearBell(); loadout.Restore();
+                    CleanupEnemies(); layouts?.Clear(); ClearBell(); shop.Dispose(); loadout.Restore();
                     message = "The Hollow Trial conquered. Press Confirm to return to the hall.";
                     report?.Invoke("Native boss death sequence finished; victory screen awaits confirmation.");
                 }
@@ -191,15 +227,17 @@ namespace Gauntlet.Mod
                 if (countdown.Advance(Ready, Time.deltaTime)) BeginTrial();
                 else if (Ready) message = "Trial begins in " + Mathf.CeilToInt(countdown.Remaining) + "...  F7 cancels and returns.";
             }
+            if (shopOpen && (Run.Phase != RunPhase.Combat || InventoryOpen)) CloseShop();
             UpdateCardFreeze();
             if (!Run.IsActive || GameManager.instance == null || GameManager.instance.isPaused || InventoryOpen) return;
+            if (shopOpen) { TickShop(); return; }
             if (Run.Phase == RunPhase.Combat)
             {
+                if (CanOpenShop && (Input.GetKeyDown(KeyCode.UpArrow) || InputHandler.Instance?.inputActions.up.WasPressed == true))
+                { OpenShop(); return; }
                 if (spawnedToken != Run.WaveToken) QueueCurrentWave();
                 TickArrivals();
-                foreach (var enemy in enemies)
-                    if (!enemy.Killed && (enemy.Object == null || !enemy.Object.activeInHierarchy))
-                    { Abort("An enemy disappeared. Trial stopped; F7 returns to the hall."); break; }
+                RecoverMissingEnemies();
             }
             else if (Run.Phase == RunPhase.ChoosingCard)
             {
@@ -229,7 +267,7 @@ namespace Gauntlet.Mod
             inventoryUi.Prepare(hudRoot, healthOnly: true);
             blueHealthHud.Prepare(hudRoot);
         }
-        private void UpdateCardFreeze() => cardFreeze.Apply(Run.Phase == RunPhase.ChoosingCard || InventoryOpen,
+        private void UpdateCardFreeze() => cardFreeze.Apply(Run.Phase == RunPhase.ChoosingCard || InventoryOpen || shopOpen,
             GameManager.instance != null && GameManager.instance.isPaused, HeroController.instance?.gameObject);
         private void RestoreCardTime()
         {
@@ -238,7 +276,7 @@ namespace Gauntlet.Mod
         }
         private void LateUpdate()
         {
-            if (!shuttingDown && ownsRoom && Run.Phase == RunPhase.ChoosingCard)
+            if (!shuttingDown && ownsRoom && (Run.Phase == RunPhase.ChoosingCard || shopOpen))
             {
                 // Native HUD/foreground particles can be composited over IMGUI.
                 // Hide renderers only: preserve frozen particles and their timers.
@@ -261,10 +299,10 @@ namespace Gauntlet.Mod
             for (int i = 0; i < Run.CurrentWave.EnemyCount; i++)
                 arrivals.Enqueue(new Arrival { Definition = Run.CurrentWave.Enemies[i], Index = i,
                     Token = Run.WaveToken, Wave = Run.CurrentWave.Number });
-            // Keep the current geometry while fights overlap. Changing terrain
-            // under active enemies can trap them or invalidate boss attacks.
-            if (!enemies.Any(e => !e.Killed) && !warningPoint.HasValue)
-                layouts.Apply(Run.CurrentWave.Number, left, right, floor, HeroController.instance.transform.position.x, report, PlayerData.instance.hazardRespawnLocation.x);
+            // The run advances the stage only after all combat clears, including
+            // queued arrivals. Bell calls must never replace the current geometry.
+            if (Run.PlatformWaveNumber == Run.CurrentWave.Number)
+                layouts.Apply(Run.PlatformWaveNumber, left, right, floor, HeroController.instance.transform.position.x, report, PlayerData.instance.hazardRespawnLocation.x);
             message = Run.CurrentWave.Title + " · Strike the high bell to call another wave.";
         }
         internal void CallNextWave()
@@ -278,7 +316,7 @@ namespace Gauntlet.Mod
             if (bell != null) return;
             bell = Instantiate(stageTemplates[PlatformKind.Bell]); bell.SetActive(false);
             bell.name = "Gauntlet.WaveBell";
-            bell.transform.position = new Vector3(right - 1.3f, ceiling.Top - 1.8f, -1);
+            bell.transform.position = new Vector3(right - 1.3f, BellHeight, -1);
             bell.AddComponent<WaveBell>().Configure(this); bell.SetActive(true);
         }
         private void ClearBell()
@@ -312,9 +350,66 @@ namespace Gauntlet.Mod
             ceiling.Ensure(left, right, floor, report, visibleTop);
             roofArt.Build(stageTemplates[PlatformKind.Wide], left, right, ceiling.Top);
             stage?.StartMusic();
+            difficulty = Mathf.Clamp(BossSceneController.Instance != null ? BossSceneController.Instance.BossLevel : 0, 0, 2);
+            victoryReward = "";
+            shop.Place(slyTemplate, left, BellHeight);
             reward.Cancel(); victory.Cancel(); CleanupEnemies(); ClearBell(); CreateBell(); Run.Start(nextSeed++); PrepareUi(); loadout.Begin(Run); spawnedToken = -1; resetAt = Time.time;
             cards.PrepareIcons(report);
             report?.Invoke("Run loadout applied: 5 masks, Old Nail, movement, jump and Mantis Claw; original profile protected from saves.");
+        }
+        private void OpenShop()
+        {
+            if (shopOpen || !CanOpenShop) return;
+            shopOpen = true;
+            shopSelection = 0;
+            Run.PrepareShopOffer();
+            controlledHero = HeroController.instance;
+            controlledHero.RelinquishControl();
+            UpdateCardFreeze();
+        }
+        private void CloseShop()
+        {
+            shopOpen = false;
+            if (Run.Phase == RunPhase.Combat) ReleaseControl();
+            UpdateCardFreeze();
+        }
+        private void TickShop()
+        {
+            var input = InputHandler.Instance?.inputActions;
+            if (Input.GetKeyDown(KeyCode.Escape) || input?.menuCancel.WasPressed == true)
+            { CloseShop(); return; }
+            int options = Run.ShopOffer.Count + 3;
+            if (Input.GetKeyDown(KeyCode.LeftArrow) || Input.GetKeyDown(KeyCode.UpArrow) ||
+                input?.left.WasPressed == true || input?.up.WasPressed == true)
+                shopSelection = (shopSelection + options - 1) % options;
+            if (Input.GetKeyDown(KeyCode.RightArrow) || Input.GetKeyDown(KeyCode.DownArrow) ||
+                input?.right.WasPressed == true || input?.down.WasPressed == true)
+                shopSelection = (shopSelection + 1) % options;
+            if (Input.GetKeyDown(KeyCode.Return) || input?.menuSubmit.WasPressed == true) ChooseShopItem(shopSelection);
+        }
+        private void ChooseShopItem(int index)
+        {
+            if (!shopOpen || !Ready || InventoryOpen || Run.Phase != RunPhase.Combat || index < 0) return;
+            int cardCount = Run.ShopOffer.Count;
+            if (index == cardCount + 2) { CloseShop(); return; }
+            var player = PlayerData.instance;
+            var hero = HeroController.instance;
+            if (index == cardCount + 1)
+            {
+                if (!Run.TryBuyShopMask(player.geo, loadout.MissingShopMask(Run))) return;
+                hero.TakeGeo(Run.ShopMaskPrice);
+                loadout.HealShopMask(Run);
+            }
+            else if (index <= cardCount)
+            {
+                Upgrade? upgrade = index < cardCount ? Run.ShopOffer[index].Id : (Upgrade?)null;
+                if (!Run.TryBuyShopCard(upgrade, player.geo, out int price)) return;
+                hero.TakeGeo(price);
+                if (upgrade.HasValue) ApplyCardToKnight();
+                shopSelection = Math.Min(index, Run.ShopOffer.Count);
+            }
+            else return;
+            GameManager.instance.SaveGame();
         }
         private void FindArenaBounds()
         {
@@ -342,7 +437,7 @@ namespace Gauntlet.Mod
             if (!warningPoint.HasValue)
             {
                 float x = SpawnSafety.Pick(left, right, arrival.Index);
-                warningPoint = new Vector3(x, floor + (definition.Kind == EnemyKind.GruzMother ? 6f : definition.Kind == EnemyKind.WingedSentry || definition.Kind == EnemyKind.Aspid || definition.Kind == EnemyKind.PrimalAspid || definition.Kind == EnemyKind.Vengefly ? 5f : 1.2f), 0f);
+                warningPoint = new Vector3(x, floor + ArrivalHeight(definition.Kind), 0f);
                 warningAt = Time.time;
                 marker = new GameObject("Gauntlet.ArrivalCloud").AddComponent<ArrivalMarker>();
                 marker.Configure(warningPoint.Value, arrivalPuff);
@@ -353,29 +448,70 @@ namespace Gauntlet.Mod
             arrivals.Dequeue(); ClearWarning(true); nextArrivalAt = Time.time + SpawnSafety.StaggerSeconds;
             message = Run.CurrentWave.Title + " · " + arrivals.Count + " arrivals remaining";
         }
-        private void SpawnEnemy(Arrival arrival, Vector3 point)
+        private void SpawnEnemy(Arrival arrival, Vector3 point, Enemy replacement = null)
         {
             var definition = arrival.Definition; int index = arrival.Index;
-            var go = Instantiate(templates[definition.Kind]);
-            go.SetActive(false); go.name = "Gauntlet." + definition.Kind + "." + index; go.transform.position = point;
-            var enemy = new Enemy { Object = go, Health = go.GetComponent<HealthManager>() };
-            enemies.Add(enemy);
+            var enemy = replacement ?? new Enemy();
+            var kind = enemy.UsingVagabondFallback ? EnemyKind.MossKnight : definition.Kind;
+            GameObject go;
+            if (kind == EnemyKind.MossyVagabond || kind == EnemyKind.HornetProtector || kind == EnemyKind.AspidMother)
+            {
+                // Keep source-room startup logic from running during Instantiate,
+                // before the trial can configure these copies.
+                var staging = new GameObject("Gauntlet.InactiveSpawn");
+                staging.SetActive(false);
+                try
+                {
+                    go = Instantiate(templates[kind], staging.transform);
+                    go.SetActive(false);
+                    go.transform.SetParent(null, false);
+                }
+                finally { Destroy(staging); }
+            }
+            else
+            {
+                go = Instantiate(templates[kind]);
+                go.SetActive(false);
+            }
+            go.name = "Gauntlet." + kind + "." + index; go.transform.position = point;
+            enemy.Object = go; enemy.Health = go.GetComponent<HealthManager>(); enemy.Arrival = arrival;
+            if (replacement == null) enemies.Add(enemy);
             foreach (var component in go.GetComponentsInChildren<MonoBehaviour>(true))
-                if (component != null && (component.GetType().Name == "PersistentBoolItem" || component.GetType().Name == "PersistentIntItem"))
+                if (component != null && (component.GetType().Name == "PersistentBoolItem" || component.GetType().Name == "PersistentIntItem" || component.GetType().Name == "DeactivateIfPlayerdataTrue"))
                 { component.enabled = false; Destroy(component); }
             if (enemy.Health == null) throw new InvalidOperationException("Enemy has no HealthManager: " + definition.Kind);
+            if (kind == EnemyKind.MossyVagabond) enemy.Health.isDead = false;
+            TrialEnemyOwnership.DetachRoom(enemy.Health);
             if (definition.Health > 0) enemy.Health.hp = definition.Health;
+            if (replacement == null) enemy.Recovery = new EnemyRecovery(enemy.Health.hp);
+            else enemy.Health.hp = enemy.Recovery.Health;
             enemy.Health.SetGeoSmall(0); enemy.Health.SetGeoMedium(0); enemy.Health.SetGeoLarge(0);
             long token = arrival.Token;
             enemy.Callback = () => EnemyDied(enemy, token, index);
             enemy.Health.OnDeath += enemy.Callback;
-            if (definition.Kind == EnemyKind.GruzMother) enemy.Corpse = NativeBoss.Prepare(go);
-            else if (definition.Kind == EnemyKind.BrokenVessel)
+            if (kind == EnemyKind.GruzMother) enemy.Corpse = NativeBoss.Prepare(go);
+            else if (kind == EnemyKind.BrokenVessel)
             {
                 go.AddComponent<BrokenVessel>().Configure(left, right, floor);
                 enemy.Corpse = NativeBoss.PrepareVesselCorpse(go);
             }
-            else go.AddComponent<EnemyEngagement>().Configure(this, definition.Kind, right - left);
+            else if (kind == EnemyKind.HornetProtector)
+            {
+                HornetProtector.Configure(go, left, right, floor, ceiling.Top, report);
+                enemy.Corpse = NativeBoss.PrepareHornetCorpse(go, left, right);
+            }
+            else
+            {
+                var engagement = go.AddComponent<EnemyEngagement>();
+                engagement.Configure(this, kind, right - left);
+                if (kind == EnemyKind.MossyVagabond)
+                {
+                    report?.Invoke($"Vagabond room-deletion machines neutralized: {engagement.NeutralizedRoomMachines}; native combat retained.");
+                    if (engagement.NeutralizedRoomMachines == 0)
+                        throw new InvalidOperationException("Unsupported Vagabond: room-deletion machine was not found.");
+                }
+            }
+            if (kind == EnemyKind.AspidMother) go.AddComponent<AspidBrood>().Configure(floor, report);
             // Use local box geometry even when a native intro temporarily
             // disables collision (Broken Vessel). Inactive bounds are empty.
             var body = go.GetComponent<Rigidbody2D>();
@@ -391,8 +527,59 @@ namespace Gauntlet.Mod
             position.y = SpawnSafety.FitHeight(position.y, corners.Min(c => c.y), corners.Max(c => c.y), floor, ceiling.Top);
             go.transform.position = position;
             go.SetActive(true);
+            if (replacement != null) StartCoroutine(PreserveRecoveredHealth(enemy.Health, enemy.Recovery.Health));
             Physics2D.SyncTransforms();
-            report?.Invoke($"Wave {arrival.Wave}: {definition.Kind} arrived at {position.x:F1}, {position.y:F1}; native HP {enemy.Health.hp}");
+            report?.Invoke($"Wave {arrival.Wave}: {kind} arrived at {position.x:F1}, {position.y:F1}; HP {enemy.Health.hp}");
+        }
+        private IEnumerator PreserveRecoveredHealth(HealthManager health, int maximum)
+        {
+            // Native Start may rescale a Godhome boss's HP after activation.
+            // A recovery must not refill damage already dealt to that slot.
+            yield return null;
+            if (health != null && !health.isDead && health.hp > maximum) health.hp = maximum;
+        }
+        private void RecoverMissingEnemies()
+        {
+            foreach (var enemy in enemies)
+            {
+                if (enemy.Killed) continue;
+                bool present = enemy.Object != null && enemy.Object.activeInHierarchy;
+                var action = enemy.Recovery.Observe(present,
+                    enemy.Health != null ? enemy.Health.hp : 0, Time.deltaTime);
+                if (action == EnemyRecoveryAction.None) continue;
+                var arrival = enemy.Arrival;
+                var kind = enemy.UsingVagabondFallback ? EnemyKind.MossKnight : arrival.Definition.Kind;
+                if (action == EnemyRecoveryAction.ReturnToHall && kind == EnemyKind.MossyVagabond)
+                {
+                    report?.Invoke($"Wave {arrival.Wave}: Mossy Vagabond slot {arrival.Index} disappeared repeatedly. Using a Moss Knight with {enemy.Recovery.Health} HP.");
+                    enemy.UsingVagabondFallback = true;
+                    enemy.Recovery = new EnemyRecovery(enemy.Recovery.Health);
+                }
+                else
+                {
+                    report?.Invoke($"Wave {arrival.Wave}: {kind} slot {arrival.Index} disappeared without a death callback; {action}, attempt {enemy.Recovery.Respawns}.");
+                    if (action == EnemyRecoveryAction.ReturnToHall)
+                    {
+                        ReturnToHall();
+                        return;
+                    }
+                }
+                if (enemy.Health != null && enemy.Callback != null) enemy.Health.OnDeath -= enemy.Callback;
+                if (enemy.Object != null) { enemy.Object.SetActive(false); Destroy(enemy.Object); }
+                if (enemy.Corpse != null) Destroy(enemy.Corpse);
+                enemy.Corpse = null;
+                float height = kind == EnemyKind.HornetProtector ? HornetProtector.ArrivalHeight
+                    : EnemyCatalog.IsFlying(kind) ? 5f : 1.2f;
+                var point = new Vector3(SpawnSafety.Pick(left, right, arrival.Index), floor + height, 0);
+                SpawnEnemy(arrival, point, enemy);
+                message = "Recovered a missing " + EnemyCatalog.Name(arrival.Definition.Kind) + ". Trial continues.";
+            }
+        }
+        private static float ArrivalHeight(EnemyKind kind)
+        {
+            if (kind == EnemyKind.HornetProtector) return HornetProtector.ArrivalHeight;
+            if (kind == EnemyKind.GruzMother) return 6f;
+            return EnemyCatalog.IsFlying(kind) ? 5f : 1.2f;
         }
         private void EnemyDied(Enemy enemy, long token, int index)
         {
@@ -413,11 +600,25 @@ namespace Gauntlet.Mod
         private void BeginVictory()
         {
             if (victory.Active) return;
+            shopOpen = false;
             RestoreCardTime();
             countdown.Cancel(); reward.Cancel(); ClearWarning(); PurgeProjectiles();
             controlledHero = HeroController.instance;
             if (controlledHero != null) controlledHero.RelinquishControl();
             victory.Begin();
+            if (Run.UsedShop)
+            {
+                HeroController.instance.AddGeo(Run.ShopVictoryGeo);
+                victoryReward = $"+{Run.ShopVictoryGeo:N0} Geo";
+                GameManager.instance.SaveGame();
+            }
+            else
+            {
+                bool firstClear = progress().Record(difficulty);
+                victoryReward = TrialProgress.TierName(difficulty) + " clear";
+                if (difficulty == 0 && firstClear) victoryReward += "  ·  " + InventoryIdol.ItemName + " earned";
+                if (firstClear) GameManager.instance.SaveGame();
+            }
             message = "The Broken Court defeated. The trial is complete.";
             report?.Invoke("Boss finale cleared; waiting for native death sequence before victory screen.");
         }
@@ -426,9 +627,15 @@ namespace Gauntlet.Mod
             if (Run.Phase != RunPhase.ChoosingCard || !reward.CanChoose || GameManager.instance.isPaused || InventoryOpen) return;
             if (Run.Offer.Count == 0) { SkipCard(); return; }
             if (index < 0 || index >= Run.Offer.Count) return;
-            Run.Choose(Run.Offer[index].Id); if (Run.IsActive) loadout.Apply(Run); reward.Cancel();
-            if (Run.Recovery > 0 && !Run.IsCharmEnabled(27)) HeroController.instance.AddHealth(Run.Recovery);
+            Run.Choose(Run.Offer[index].Id);
+            ApplyCardToKnight();
+            reward.Cancel();
             FinishChoice();
+        }
+        private void ApplyCardToKnight()
+        {
+            if (Run.IsActive) loadout.Apply(Run);
+            if (Run.Recovery > 0 && !Run.IsCharmEnabled(27)) HeroController.instance.AddHealth(Run.Recovery);
         }
         private void FinishChoice()
         {
@@ -464,11 +671,11 @@ namespace Gauntlet.Mod
             // Keep the temporary profile during the native death sequence;
             // the save hook supplies original values, and scene exit restores
             // the live profile without reviving the dying Knight.
-            Run.Defeat(); charmMenu.Restore(); inventoryUi?.Restore(); blueHealthHud.Restore(); RestoreCardTime(); controlledHero = null; CleanupEnemies(); layouts?.Clear(); ClearBell();
+            Run.Defeat(); shopOpen = false; shop.Dispose(); combatCharms?.RestoreAttachedSpells(); charmMenu.Restore(); inventoryUi?.Restore(); blueHealthHud.Restore(); RestoreCardTime(); controlledHero = null; CleanupEnemies(); layouts?.Clear(); ClearBell();
             message = "Defeat. Upgrades cleared.";
         }
         private void Abort(string reason)
-        { countdown.Cancel(); reward.Cancel(); victory.Cancel(); Run.Abandon(); charmMenu.Restore(); inventoryUi?.Restore(); RestoreCardTime(); loadout?.Restore(); blueHealthHud.Restore(); ReleaseControl(); CleanupEnemies(); layouts?.Clear(); ClearBell(); message = reason; }
+        { countdown.Cancel(); reward.Cancel(); victory.Cancel(); Run.Abandon(); shopOpen = false; shop.Dispose(); combatCharms?.RestoreAttachedSpells(); charmMenu.Restore(); inventoryUi?.Restore(); RestoreCardTime(); loadout?.Restore(); blueHealthHud.Restore(); ReleaseControl(); CleanupEnemies(); layouts?.Clear(); ClearBell(); message = reason; }
         private void ReturnToHall()
         {
             if (!ownsRoom) { armed = false; countdown.Cancel(); return; }
@@ -524,21 +731,42 @@ namespace Gauntlet.Mod
             Abort("Mod unloaded.");
             stage?.Dispose(); stage = null; roofArt.Dispose(); ceiling.Dispose();
             if (podium != null) { podium.Shutdown(); Destroy(podium); podium = null; }
-            blueHealthHud.Restore(); inventoryUi?.Dispose(); cards?.Dispose(); loadout?.Dispose(); layouts?.Dispose();
+            inventoryIdol?.Dispose();
+            if (idolArt != null) Destroy(idolArt);
+            blueHealthHud.Restore(); combatCharms?.Dispose(); rankedUpgrades?.Dispose(); inventoryUi?.Dispose(); cards?.Dispose(); loadout?.Dispose(); layouts?.Dispose();
         }
         private void OnDestroy() => Shutdown();
+
+        private void DrawShopPrompt()
+        {
+            var camera = GameCameras.instance?.mainCamera;
+            if (!CanOpenShop || camera == null) return;
+            var point = camera.WorldToScreenPoint(shop.Position);
+            float x = Mathf.Clamp(point.x * 960f / Screen.width - 77.5f, 8f, 797f);
+            float y = Mathf.Clamp((1f - point.y / Screen.height) * 540f + 49f, 8f, 506f);
+            if (GUI.Button(new Rect(x, y, 155f, 26f), "Talk to Sly  [Up]")) OpenShop();
+        }
+
         private void OnGUI()
         {
             string scene = UnitySceneManager.GetActiveScene().name;
-            if (shuttingDown || HeroController.instance == null || (scene != HallScene && !ownsRoom)) return;
+            if (shuttingDown || HeroController.instance == null || NativeInventoryOpen) return;
+            if (scene != HallScene && !ownsRoom) return;
             var previousMatrix = GUI.matrix;
             GUI.matrix = Matrix4x4.TRS(Vector3.zero, Quaternion.identity, new Vector3(Screen.width / 960f, Screen.height / 540f, 1));
             try
             {
+                if (shopOpen)
+                {
+                    int item = cards.Draw(Run, shopSelection, Ready && !InventoryOpen, 1f,
+                        shop: true, geo: PlayerData.instance.geo, missingMask: loadout.MissingShopMask(Run));
+                    if (item >= 0) ChooseShopItem(item);
+                    return;
+                }
                 if (ownsRoom) hud.DrawExperience(Run);
                 if (victory.ShowingScreen)
                 {
-                    cards?.DrawVictory(Run.WaveCount, victory.Elapsed);
+                    cards?.DrawVictory(Run.WaveCount, victory.Elapsed, victoryReward);
                     return;
                 }
                 bool fragileBroken = Run.Phase == RunPhase.Combat && (PlayerData.instance.brokenCharm_23 || PlayerData.instance.brokenCharm_25);
@@ -554,13 +782,14 @@ namespace Gauntlet.Mod
                 }
                 if (Run.Phase == RunPhase.Combat && !InventoryOpen && !GameManager.instance.isPaused && Time.time - resetAt >= 1.5f)
                     hud.DrawWaveAnnouncement(waveNotice, Run.WaveCount);
+                DrawShopPrompt();
                 if (Run.Phase != RunPhase.ChoosingCard || cards == null) return;
                 if (reward.ShowingLevelUp)
                 {
                     cards.DrawLevelUp(Run.RewardLevel, Run.PendingRewards, reward.Elapsed);
                     return;
                 }
-                int action = cards.Draw(Run, ref selected, reward.CanChoose && !GameManager.instance.isPaused && !InventoryOpen, reward.CardProgress);
+                int action = cards.Draw(Run, selected, reward.CanChoose && !GameManager.instance.isPaused && !InventoryOpen, reward.CardProgress);
                 if (action >= 0) SelectCard(action);
                 else if (action == -2) SkipCard();
             }

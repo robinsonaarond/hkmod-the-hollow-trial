@@ -46,7 +46,8 @@ namespace Gauntlet.Mod
             report?.Invoke($"Card artwork: {ready} native inventory icons ready.");
         }
         // Returns selected card index, -2 to skip, or -1 for no action.
-        internal int Draw(Run run, ref int selected, bool allowInput, float progress)
+        internal int Draw(Run run, int selected, bool allowInput, float progress, bool shop = false,
+            int geo = 0, bool missingMask = false)
         {
             var priorColor = GUI.color;
             bool priorEnabled = GUI.enabled;
@@ -58,13 +59,16 @@ namespace Gauntlet.Mod
                 opacity = eased;
                 if (font == null) font = Resources.FindObjectsOfTypeAll<Font>()
                     .FirstOrDefault(f => f.name.IndexOf("perpetua", StringComparison.OrdinalIgnoreCase) >= 0);
-                Text(new Rect(150, 24, 660, 40), "A GIFT FROM THE VOID", 29, Ivory);
-                string subtitle = $"Level {run.RewardLevel} · XP +{run.TemporaryXpBonusPercent}% temporary / +{run.PermanentXpBonusPercent}% permanent";
+                var offer = shop ? run.ShopOffer : run.Offer;
+                bool canBuyCard = geo >= run.ShopCardPrice;
+                Text(new Rect(150, 24, 660, 40), shop ? "SLY'S SHOP" : "A GIFT FROM THE VOID", 29, Ivory);
+                string subtitle = shop ? $"{geo:N0} Geo in purse  ·  {run.ShopCardPrice:N0} Geo per card"
+                    : $"Level {run.RewardLevel} · XP +{run.TemporaryXpBonusPercent}% temporary / +{run.PermanentXpBonusPercent}% permanent";
                 Text(new Rect(150, 65, 660, 25), subtitle, 16, Gold);
-                GUI.enabled = priorEnabled && allowInput;
-                for (int i = 0; i < run.Offer.Count; i++)
+                GUI.enabled = priorEnabled && allowInput && (!shop || canBuyCard);
+                for (int i = 0; i < offer.Count; i++)
                 {
-                    var card = run.Offer[i];
+                    var card = offer[i];
                     bool focused = i == selected;
                     var rect = new Rect(80 + i * 275, (focused ? 104 : 112) + (1f - eased) * 130f, 250, 375);
                     if (focused)
@@ -81,23 +85,83 @@ namespace Gauntlet.Mod
                         : new Rect(rect.center.x - 32, rect.y + 133, 64, 64);
                     if (!DrawIcon(card, run.Stack(card.Id), iconRect))
                         DrawEmblem(card.Id, new Vector2(rect.center.x, rect.y + 165), focused ? Gold : Ivory);
-                    Text(new Rect(rect.x + 28, rect.y + 210, 194, 73), card.Description, 18, Ivory);
+                    string description = DescribeRank(card, run.Stack(card.Id) + 1);
+                    Text(new Rect(rect.x + 28, rect.y + 210, 194, 73), description, 18, Ivory);
                     string stacks = string.Join(card.MaxStacks > 5 ? " " : "   ", Enumerable.Range(1, card.MaxStacks)
                         .Select(n => n <= run.Stack(card.Id) + 1 ? "◆" : "◇").ToArray());
                     Text(new Rect(rect.x + 25, rect.y + 290, 200, 27), stacks, 17, Gold);
                     Text(new Rect(rect.x + 25, rect.y + 320, 200, 25), "RANK " + (run.Stack(card.Id) + 1) + " / " + card.MaxStacks, 13, Ivory);
                     if (GUI.Button(rect, GUIContent.none, GUIStyle.none)) return i;
                 }
+                if (shop)
+                {
+                    int count = offer.Count;
+                    if (ShopButton(60, $"+{Run.SkipXpBonusPercent}% XP · {run.ShopCardPrice:N0} Geo", selected == count,
+                        priorEnabled && allowInput && canBuyCard)) return count;
+                    if (ShopButton(353, $"Heal 1 mask · {Run.ShopMaskPrice:N0} Geo", selected == count + 1,
+                        priorEnabled && allowInput && missingMask && geo >= Run.ShopMaskPrice)) return count + 1;
+                    if (ShopButton(646, "Leave shop", selected == count + 2, priorEnabled && allowInput)) return count + 2;
+                    Text(new Rect(80, 518, 800, 20), "A purchase makes this run Geo-only.  ·  Confirm: buy  ·  Cancel: leave", 13, Ivory);
+                    return -1;
+                }
                 bool skipFocused = selected == run.Offer.Count;
                 if (skipFocused) Fill(new Rect(325, 489, 310, 29), new Color(0.4f, 0.32f, 0.17f, 0.95f));
                 var skipStyle = Style(skipFocused ? 18 : 15, skipFocused ? Ivory : Gold);
-                if (GUI.Button(new Rect(345, 491, 270, 27), "SKIP  ·  +10% XP  ·  TAB", skipStyle)) return -2;
+                if (GUI.Button(new Rect(345, 491, 270, 27), $"SKIP  ·  +{Run.SkipXpBonusPercent}% XP  ·  TAB", skipStyle)) return -2;
                 Text(new Rect(100, 519, 760, 20), "Left / Right: cards   ·   Down: skip   ·   Up: cards   ·   Confirm: accept   ·   F7 to return to the hall", 12, Ivory);
                 return -1;
             }
             finally { opacity = 1f; GUI.color = priorColor; GUI.enabled = priorEnabled; }
         }
-        internal void DrawVictory(int waveCount, float elapsed)
+
+        private static string DescribeRank(Card card, int rank)
+        {
+            switch (card.Id)
+            {
+                case Upgrade.QuickSlash when rank == 2:
+                    return "Slash even faster with a shorter cooldown.";
+                case Upgrade.QuickSlash when rank == 3:
+                    return "Hold Attack to swing repeatedly.";
+                case Upgrade.Kingsoul:
+                    return rank == 1 ? "Generate Soul over time." : $"Generate Soul at {rank}× the normal Kingsoul rate.";
+                case Upgrade.AcidArmour:
+                    return rank == 3 ? "Immune to Aspid spit and Mawlek goop." :
+                        $"Swim in acid. {UpgradeEffects.PoisonAvoidancePercent(rank)}% chance to evade Aspid spit and Mawlek goop.";
+                case Upgrade.SuperDash:
+                    int time = Mathf.RoundToInt(100 * UpgradeEffects.CrystalChargeMultiplier(rank));
+                    string damage = rank == 1 ? "1/3 nail damage" : rank == 2 ? "2/3 nail damage" : "full nail damage";
+                    return $"Charges in {time}% of normal time. Deals {damage}.";
+                case Upgrade.Sprintmaster when rank > 1:
+                    int speed = Mathf.RoundToInt(100 * (UpgradeEffects.SprintSpeedMultiplier(rank) - 1));
+                    return $"Run {speed}% faster than with the base charm.";
+                case Upgrade.Dashmaster when rank == 2:
+                    return "Dash twice before landing.";
+                case Upgrade.Dashmaster when rank == 3:
+                    return "Dash three times before landing. Hold Dash to chain them.";
+                case Upgrade.ShadowDash when rank == 1:
+                    return "Dash through enemies without taking contact damage.";
+                case Upgrade.ShadowDash when rank == 4:
+                    return $"Shade Cloak recharges in {UpgradeEffects.FinalShadeRechargeSeconds:0.00} seconds.";
+                case Upgrade.ShadowDash:
+                    int reduction = Mathf.RoundToInt(100 * (1 - UpgradeEffects.ShadeRecharge(1f, rank)));
+                    return $"Shade Cloak recharge time is {reduction}% shorter.";
+                case Upgrade.SharpShadow:
+                    int distance = Mathf.RoundToInt(100 * (UpgradeEffects.SharpShadowDistanceMultiplier(rank) - 1));
+                    int power = Mathf.RoundToInt(100 * (UpgradeEffects.SharpShadowDamageMultiplier(rank) - 1));
+                    return $"Dash {distance}% farther and hit {power}% harder than base Sharp Shadow.";
+                default:
+                    return card.Description;
+            }
+        }
+
+        private bool ShopButton(float x, string label, bool selected, bool enabled)
+        {
+            var rect = new Rect(x, 488, 254, 30);
+            if (selected) Fill(rect, new Color(0.4f, 0.32f, 0.17f, 0.95f));
+            GUI.enabled = enabled;
+            return GUI.Button(rect, label, Style(16, selected ? Ivory : Gold));
+        }
+        internal void DrawVictory(int waveCount, float elapsed, string reward)
         {
             var priorColor = GUI.color;
             try
@@ -112,7 +176,7 @@ namespace Gauntlet.Mod
                 Circle(new Vector2(480, 130), 16, Gold);
                 Text(new Rect(120, 198, 720, 68), "TRIAL CONQUERED", 44, Ivory);
                 Text(new Rect(160, 270, 640, 40), waveCount + " WAVES CLEARED", 24, Gold);
-                Text(new Rect(160, 316, 640, 32), "Gruz Mother defeated · A crown earned in battle", 18, Ivory);
+                Text(new Rect(160, 316, 640, 32), reward, 18, Ivory);
                 Line(new Vector2(480 - extent, 370), new Vector2(480 + extent, 370), Gold, 1);
                 Text(new Rect(160, 402, 640, 32), "Press Confirm / Enter to return to the Hall of Gods", 18, Gold);
             }
@@ -148,7 +212,7 @@ namespace Gauntlet.Mod
                 float extent = Mathf.Lerp(85, 235, Mathf.SmoothStep(0, 1, p));
                 Line(new Vector2(480 - extent, 218), new Vector2(480 + extent, 218), Gold, 1);
                 Text(new Rect(130, 225, 700, 58), "LEVEL " + number + " REACHED", 36, Ivory);
-                Text(new Rect(170, 284, 620, 28), "Choose an upgrade or skip for +10% permanent XP", 18, Gold);
+                Text(new Rect(170, 284, 620, 28), $"Choose an upgrade or skip for +{Run.SkipXpBonusPercent}% permanent XP", 18, Gold);
                 Line(new Vector2(480 - extent, 326), new Vector2(480 + extent, 326), Gold, 1);
             }
             finally { opacity = 1f; GUI.color = previousColor; }

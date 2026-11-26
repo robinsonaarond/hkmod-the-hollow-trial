@@ -10,6 +10,7 @@ namespace Gauntlet.Mod
     // still choose attacks and move bodies against the real terrain.
     internal sealed class EnemyEngagement : MonoBehaviour
     {
+        internal int NeutralizedRoomMachines { get; private set; }
         private ArenaController arena;
         private EnemyKind kind;
         private PlayMakerFSM crawler;
@@ -40,7 +41,32 @@ namespace Gauntlet.Mod
             {
                 var hero = fsm.FsmVariables.FindFsmGameObject("Hero");
                 if (hero != null) hero.Value = HeroController.instance.gameObject;
-                if (kind == EnemyKind.HeavySentry) SetBool(fsm, "Spawner", false);
+                if (kind == EnemyKind.HeavySentry || kind == EnemyKind.SpinyHusk)
+                    SetBool(fsm, "Spawner", false);
+                if (kind == EnemyKind.HuskGuard) SetBool(fsm, "Dormant", false);
+                if (kind == EnemyKind.MossKnight)
+                { SetBool(fsm, "Lakeside", false); SetBool(fsm, "Dormant", false); }
+                if (kind == EnemyKind.MossyVagabond)
+                {
+                    SetBool(fsm, "Praying", false);
+                    // FSMActivator.Activate re-enables every cached FSM, so
+                    // enabled=false alone is not a lasting fix. Neutralize the
+                    // dedicated room-deletion machine on this instantiated copy.
+                    // Match its layout before named PlayerData strings are bound.
+                    if (fsm.FsmStates.Any(state => state.Name == "Check"
+                            && state.Actions.Any(a => a is PlayerDataBoolTest))
+                        && fsm.FsmStates.Any(state => state.Name == "Destroy"
+                            && state.Actions.Any(a => a is DestroySelf)))
+                    {
+                        foreach (var state in fsm.FsmStates)
+                        {
+                            state.Actions = System.Array.Empty<HutongGames.PlayMaker.FsmStateAction>();
+                            state.Transitions = System.Array.Empty<HutongGames.PlayMaker.FsmTransition>();
+                        }
+                        fsm.enabled = false;
+                        NeutralizedRoomMachines++;
+                    }
+                }
                 if (kind == EnemyKind.WingedSentry) SetBool(fsm, "Start Idle", true);
                 if (kind == EnemyKind.MantisWarrior)
                 {
@@ -74,7 +100,7 @@ namespace Gauntlet.Mod
             var walker = GetComponent<Walker>();
             if (walker != null) walker.startInactive = false;
         }
-        internal static bool IsAwarenessRange(string name) => name == "Alert Range" || name == "Alert Range New" || name == "Unalert Range" || name == "Wake Region" || name == "Alert Region" || name == "Unalert Region" || name == "Lost hero Region";
+        internal static bool IsAwarenessRange(string name) => name == "Alert Range" || name == "Alert Range New" || name == "Unalert Range" || name == "Wake Range" || name == "Wake Region" || name == "Alert Region" || name == "Unalert Region" || name == "Lost hero Region";
         private static void SetBool(PlayMakerFSM fsm, string name, bool value)
         {
             var variable = fsm.FsmVariables.FindFsmBool(name);
@@ -92,8 +118,10 @@ namespace Gauntlet.Mod
                     if (fsm.FsmName == "spitter" && fsm.ActiveStateName == "Sleep") fsm.SendEvent("WAKE");
             foreach (var fsm in GetComponents<PlayMakerFSM>())
             {
+                if (kind == EnemyKind.HuskGuard) fsm.SendEvent("ATTACK ALERT");
                 if (kind == EnemyKind.WingedSentry) fsm.SendEvent("WAKE");
-                if (kind == EnemyKind.HeavySentry) fsm.SendEvent("ALERT");
+                if (kind == EnemyKind.HeavySentry || kind == EnemyKind.LesserMawlek)
+                    fsm.SendEvent("ALERT");
             }
             TurnCrawler(true);
         }

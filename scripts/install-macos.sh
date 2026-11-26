@@ -22,7 +22,7 @@ if not target.is_dir() or not all((staged / name).is_file() for name in names):
 process = subprocess.run(['pgrep', '-fl', r'hollow_knight\.app/Contents/MacOS|Hollow Knight\.app/Contents/MacOS'], capture_output=True, text=True)
 if process.returncode != 1:
     sys.exit('Close Hollow Knight before installing. Process check: ' + (process.stdout or process.stderr))
-backup = root / '.local/backups' / ('before-gauntlet-0.14.0-' + datetime.now().strftime('%Y%m%d-%H%M%S-%f'))
+backup = root / '.local/backups' / ('before-gauntlet-0.16.1-' + datetime.now().strftime('%Y%m%d-%H%M%S-%f'))
 (backup / 'saves').mkdir(parents=True)
 for save in (Path.home() / 'Library/Application Support/unity.Team Cherry.Hollow Knight').glob('*.dat'):
     shutil.copy2(save, backup / 'saves' / save.name)
@@ -39,7 +39,7 @@ except Exception:
         if (backup / name).exists():
             shutil.copy2(backup / name, target / name)
     raise
-print('Installed and hash-verified Gauntlet 0.14.0.')
+print('Installed and hash-verified Gauntlet 0.16.1.')
 print('Backup: ' + str(backup))
 if launch:
     subprocess.run(['open', str(app)], check=True)

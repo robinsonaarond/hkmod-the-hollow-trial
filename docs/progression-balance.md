@@ -4,7 +4,7 @@
 main-stat option and assigned invested main stats/Shaman Stone weight
 `1 + 3 × current rank`. This encouraged Pale Ore streaks. Those rules are removed.
 
-## Current draft rules
+## Draft rules in 0.13.0
 
 - Each upgrade family has one bucket. Thorns has five ranks. Rank slots belong inside the
   bucket: Pale Ore has eight ranks, Shaman Stone five, Hiveblood one.

@@ -3,13 +3,13 @@ using System.Collections.Generic;
 using System.Linq;
 using Gauntlet.Core;
 using HutongGames.PlayMaker;
+using HutongGames.PlayMaker.Actions;
 using Modding;
 using Mono.Cecil;
 using Mono.Cecil.Cil;
 using MonoMod.Cil;
 using UnityEngine;
 using WaitHooks = IL.HutongGames.PlayMaker.Actions.Wait;
-using Wait = HutongGames.PlayMaker.Actions.Wait;
 
 namespace Gauntlet.Mod
 {
@@ -19,6 +19,7 @@ namespace Gauntlet.Mod
         private readonly Func<bool> canAutoDash;
         private readonly Dictionary<GameObject, (float LastContact, int Roll)> poisonContacts =
             new Dictionary<GameObject, (float, int)>();
+        private readonly Dictionary<GameObject, CloudEffect> upgradedClouds = new Dictionary<GameObject, CloudEffect>();
         private int airDashesUsed;
 
         internal RankedUpgradeEffects(Run run, Func<bool> canAutoDash)
@@ -26,6 +27,8 @@ namespace Gauntlet.Mod
             this.run = run;
             this.canAutoDash = canAutoDash;
             WaitHooks.OnUpdate += ModifyWait;
+            On.HutongGames.PlayMaker.Actions.Wait.OnEnter += StartCloudWait;
+            On.AutoRecycleSelf.OnDisable += RestoreCloud;
             On.HeroController.Move += Move;
             On.HeroController.Dash += Dash;
             IL.HeroController.CanDash += AllowExtraAirDashes;
@@ -53,6 +56,9 @@ namespace Gauntlet.Mod
 
         private float WaitDuration(float duration, Wait action)
         {
+            if (upgradedClouds.Count > 0 && action.State.Name == "Wait" && action.Fsm.Name == "Control" &&
+                upgradedClouds.TryGetValue(action.Owner, out var cloud))
+                return duration * cloud.DurationMultiplier;
             if (!run.IsActive || HeroController.instance == null) return duration;
             if (action.Fsm.Name == "Superdash" && action.Owner == HeroController.instance.gameObject &&
                 (action.State.Name == "Ground Charge" || action.State.Name == "Wall Charge"))
@@ -60,7 +66,83 @@ namespace Gauntlet.Mod
             if (action.Fsm.Name == "White Charm" && action.State.Name == "Wait" &&
                 action.Owner.transform.IsChildOf(HeroController.instance.transform))
                 return duration / Math.Max(1, CharmRank(Upgrade.Kingsoul, 36));
+            if (action.Fsm.Name == "Hatchling Spawn" && action.State.Name == "Equipped" &&
+                action.Owner.transform.IsChildOf(HeroController.instance.transform))
+                return duration / UpgradeEffects.HatchRate(CharmRank(Upgrade.GlowingWomb, 22));
             return duration;
+        }
+
+        private void StartCloudWait(On.HutongGames.PlayMaker.Actions.Wait.orig_OnEnter original, Wait action)
+        {
+            if (run.IsActive && action.State.Name == "Wait" && action.Fsm.Name == "Control")
+            {
+                GameObject owner = action.Owner;
+                string name = owner.name;
+                bool spore = name == "Knight Spore Cloud" || name == "Knight Spore Cloud(Clone)";
+                bool dung = name == "Knight Dung Cloud" || name == "Knight Dung Cloud(Clone)";
+                bool trail = name == "Knight Dung Trail" || name == "Knight Dung Trail(Clone)";
+                float size = spore || dung ? UpgradeEffects.CloudRankMultiplier(CharmRank(Upgrade.SporeShroom, 17)) : 1f;
+                float duration = dung || trail ? UpgradeEffects.CloudRankMultiplier(CharmRank(Upgrade.DefenderCrest, 10)) : 1f;
+                if ((size > 1f || duration > 1f) && !upgradedClouds.ContainsKey(owner))
+                    upgradedClouds.Add(owner, new CloudEffect(owner, size, duration));
+            }
+            original(action);
+        }
+
+        private void RestoreCloud(On.AutoRecycleSelf.orig_OnDisable original, AutoRecycleSelf recycler)
+        {
+            if (upgradedClouds.TryGetValue(recycler.gameObject, out var cloud))
+            {
+                upgradedClouds.Remove(recycler.gameObject);
+                cloud.Restore();
+            }
+            original(recycler);
+        }
+
+        private sealed class CloudEffect
+        {
+            private readonly Transform root;
+            private readonly Vector3 rootScale;
+            private readonly (ParticleSystem Particle, Vector3 Scale, ParticleSystemScalingMode Mode, float Speed)[] particles;
+
+            internal float DurationMultiplier { get; }
+
+            internal CloudEffect(GameObject owner, float size, float duration)
+            {
+                DurationMultiplier = duration;
+                root = owner.transform;
+                // The native normal/deep state has already set the collider scale.
+                rootScale = root.localScale;
+                root.localScale = Vector3.Scale(rootScale, new Vector3(size, size, 1f));
+                particles = owner.GetComponentsInChildren<ParticleSystem>(true)
+                    .Select(particle => (particle, particle.transform.localScale, particle.main.scalingMode, particle.main.simulationSpeed))
+                    .ToArray();
+                foreach (var (particle, scale, _, speed) in particles)
+                {
+                    var main = particle.main;
+                    if (size > 1f)
+                    {
+                        // Native Shape mode scales emission only. Local mode also
+                        // scales particle size and travel without scaling twice.
+                        main.scalingMode = ParticleSystemScalingMode.Local;
+                        particle.transform.localScale = scale * size;
+                    }
+                    main.simulationSpeed = speed / duration;
+                }
+            }
+
+            internal void Restore()
+            {
+                if (root != null) root.localScale = rootScale;
+                foreach (var (particle, scale, mode, speed) in particles)
+                {
+                    if (particle == null) continue;
+                    particle.transform.localScale = scale;
+                    var main = particle.main;
+                    main.scalingMode = mode;
+                    main.simulationSpeed = speed;
+                }
+            }
         }
 
         private void Move(On.HeroController.orig_Move original, HeroController hero, float direction)
@@ -224,6 +306,8 @@ namespace Gauntlet.Mod
         public void Dispose()
         {
             WaitHooks.OnUpdate -= ModifyWait;
+            On.HutongGames.PlayMaker.Actions.Wait.OnEnter -= StartCloudWait;
+            On.AutoRecycleSelf.OnDisable -= RestoreCloud;
             On.HeroController.Move -= Move;
             On.HeroController.Dash -= Dash;
             IL.HeroController.CanDash -= AllowExtraAirDashes;
@@ -232,6 +316,8 @@ namespace Gauntlet.Mod
             On.HeroBox.CheckForDamage -= CheckPoisonContact;
             ModHooks.HitInstanceHook -= ModifyDashHit;
             poisonContacts.Clear();
+            foreach (var cloud in upgradedClouds.Values) cloud.Restore();
+            upgradedClouds.Clear();
         }
     }
 }

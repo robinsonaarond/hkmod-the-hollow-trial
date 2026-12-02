@@ -61,12 +61,12 @@ static class Program
             expectedXp += TrialWaves.Create()[wave - 1].Enemies.Sum(e => EnemyExperience.For(e.Kind));
             Check(run.Experience == expectedXp && run.Level == CharacterLevels.ForExperience(expectedXp),
                 "Campaign XP/level differs from the enemies actually defeated");
-            if (wave >= 38 && run.Level > startingLevel) finaleLevelUps.Add(wave);
+            if (wave >= 37 && run.Level > startingLevel) finaleLevelUps.Add(wave);
             if (wave == 5) Check(run.Level == 8, "The first five waves lost their early level-up pace");
         }
-        Check(finaleLevelUps.SequenceEqual(new[] { 38, 41, 44, 47 }), "Unboosted finale levels should land every three waves");
-        Check(run.Level == 27 && run.Experience == 9990 && kills == 295, "Wave roster or unboosted XP changed");
-        Check(choices == 26 && run.Phase == RunPhase.Victory, "Each crossed level must award a choice, including finale XP");
+        Check(finaleLevelUps.SequenceEqual(new[] { 37, 39, 42, 45 }), "Unboosted late levels should stay about three waves apart");
+        Check(run.Level == 27 && run.Experience == 10915 && kills == 314, "Unexpected wave roster or unboosted XP total");
+        Check(choices == 26 && run.Phase == RunPhase.Victory, "Each crossed level must award a choice");
         run.Start(4); Check(run.Level == 1 && run.Experience == 0 && run.Stack(Upgrade.WallJump) == 1, "Retry failed to reset XP or grant Mantis Claw");
     }
     private static void VerifyStacking()
@@ -220,7 +220,7 @@ static class Program
                 }
             }
         }
-        Check(run.Phase == RunPhase.Victory && kills == 295 && skips == run.Level - 1 && run.Experience > 9990,
+        Check(run.Phase == RunPhase.Victory && kills == 314 && skips == run.Level - 1 && run.Experience > 10915,
             "Boosted campaign lost kills, rewards or victory");
         Console.WriteLine($"ALL-SKIP CAMPAIGN: {kills} kills, {skips} choices, level {run.Level}, XP {run.Experience}.");
     }
@@ -265,10 +265,24 @@ static class Program
         var ranks = new (Upgrade Id, int Count)[]
         {
             (Upgrade.Kingsoul, 3), (Upgrade.AcidArmour, 3), (Upgrade.SuperDash, 3),
-            (Upgrade.Sprintmaster, 4), (Upgrade.Dashmaster, 3), (Upgrade.ShadowDash, 4), (Upgrade.SharpShadow, 4)
+            (Upgrade.Sprintmaster, 4), (Upgrade.Dashmaster, 3), (Upgrade.ShadowDash, 4), (Upgrade.SharpShadow, 4),
+            (Upgrade.SummonDamage, 5), (Upgrade.GlowingWomb, 4), (Upgrade.Weaversong, 4), (Upgrade.Grimmchild, 3),
+            (Upgrade.SporeShroom, 3), (Upgrade.DefenderCrest, 3)
         };
         foreach (var (id, count) in ranks)
             Check(RewardBuckets.All.Single(bucket => bucket.Id == id).RankCount == count, $"Wrong rank cap for {id}");
+        Check(Enumerable.Range(1, 5).Select(UpgradeEffects.SummonDamagePercent).SequenceEqual(new[] { 20, 40, 60, 80, 100 }),
+            "Summon damage should increase by 20 percentage points at each rank");
+        Check(Enumerable.Range(1, 4).Select(UpgradeEffects.HatchRate).SequenceEqual(new[] { 1, 2, 3, 3 }) &&
+            !UpgradeEffects.FreeHatchlings(3) && UpgradeEffects.FreeHatchlings(4), "Glowing Womb rank effects changed");
+        Check(Enumerable.Range(1, 4).Select(UpgradeEffects.WeaverlingCount).SequenceEqual(new[] { 5, 7, 9, 11 }),
+            "Weaversong did not add two Weaverlings at every rank");
+        Check(Enumerable.Range(1, 3).Select(UpgradeEffects.GrimmchildFireRate).SequenceEqual(new[] { 1, 2, 3 }),
+            "Grimmchild fire rate did not advance to triple speed");
+        Check(Cards.All.Single(card => card.Id == Upgrade.SporeShroom).CharmId == 17 &&
+            Cards.All.Single(card => card.Id == Upgrade.DefenderCrest).CharmId == 10 &&
+            Enumerable.Range(0, 4).Select(UpgradeEffects.CloudRankMultiplier).SequenceEqual(new[] { 1f, 1f, 1.5f, 2f }),
+            "Cloud upgrades should equip the native charms and scale from base to double strength");
         Check(Enumerable.Range(0, 4).Select(UpgradeEffects.PoisonAvoidancePercent).SequenceEqual(new[] { 0, 35, 70, 100 }),
             "Isma’s Tear must progress to total poison immunity");
         Check(UpgradeEffects.CrystalChargeMultiplier(1) > UpgradeEffects.CrystalChargeMultiplier(2) &&
@@ -370,8 +384,11 @@ static class Program
         var charms = Cards.All.Where(card => card.CharmId != 0).ToArray();
         Check(charms.Length >= 25 && charms.Any(card => card.Id == Upgrade.ShamanStone && card.MaxStacks == 5), "Invalid starter charm pool");
         Check(charms.Select(card => card.CharmId).Distinct().Count() == charms.Length, "Duplicate charm IDs");
-        var progression = new Run(Enumerable.Range(1, 250).Select(i =>
-            new Wave(i, "Reward fixture", Enumerable.Repeat(new EncounterEnemy(EnemyKind.BrokenVessel), 40).ToArray())));
+        int totalRanks = Cards.All.Sum(card => card.MaxStacks);
+        var fixtureEnemies = Enumerable.Repeat(new EncounterEnemy(EnemyKind.BrokenVessel), 40).ToArray();
+        int xpPerFixtureWave = fixtureEnemies.Sum(enemy => EnemyExperience.For(enemy.Kind));
+        int fixtureWaves = (int)(CharacterLevels.Threshold(totalRanks + 2) / xpPerFixtureWave) + 1;
+        var progression = new Run(Enumerable.Range(1, fixtureWaves).Select(i => new Wave(i, "Reward fixture", fixtureEnemies)));
         progression.Start(22);
         Check(progression.MaximumMasks == 5 && progression.BaseNailDamage == 5 && progression.NailTier == 0 && progression.CharmIds.Count == 0, "Run did not start from a basic Knight");
         int rewardsTaken = 0;
@@ -397,7 +414,7 @@ static class Program
                 progression.Skip();
             }
         }
-        Check(rewardsTaken == Cards.All.Sum(card => card.MaxStacks), "Cards were awarded after their cap");
+        Check(rewardsTaken == totalRanks, "Drafting failed to award exactly the available ranks");
         Check(progression.CharmIds.Count == 0, "Charm boons leaked after victory");
         progression.Start(22);
         Check(progression.MaximumMasks == 5 && progression.BaseNailDamage == 5 && progression.CharmIds.Count == 0, "Restart retained prior build");

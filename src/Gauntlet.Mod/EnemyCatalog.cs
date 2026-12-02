@@ -40,7 +40,15 @@ namespace Gauntlet.Mod
             (EnemyKind.MantisWarrior, "Fungus2_14", "Mantis (1)"),
             (EnemyKind.WingedSentry, "Ruins1_05", "Ruins Flying Sentry"),
             (EnemyKind.HeavySentry, "Ruins1_05", "Battle Scene v2/Wave 1/Ruins Sentry FatB"),
-            (EnemyKind.BrokenVessel, "GG_Broken_Vessel", "Infected Knight")
+            (EnemyKind.BrokenVessel, "GG_Broken_Vessel", "Infected Knight"),
+            (EnemyKind.MossCharger, "Fungus1_21", "Moss Charger"),
+            (EnemyKind.MassiveMossCharger, "GG_Mega_Moss_Charger", "Mega Moss Charger"),
+            (EnemyKind.BroodingMawlek, "GG_Brooding_Mawlek", "Battle Scene/Mawlek Body"),
+            (EnemyKind.SoulTwister, "Ruins1_23", "Mage"),
+            (EnemyKind.VoltTwister, "Room_Colosseum_Gold", "Colosseum Manager/Waves/Wave 47/Electric Mage New"),
+            (EnemyKind.Mistake, "Ruins1_23", "Mage Blob 1"),
+            (EnemyKind.Folly, "Ruins1_32", "Mage Balloon"),
+            (EnemyKind.GodTamerBeast, "GG_God_Tamer", "Entry Object/Lobster")
         };
         internal static List<(string, string)> Preloads()
         {
@@ -67,7 +75,8 @@ namespace Gauntlet.Mod
         internal static bool IsFlying(EnemyKind kind) => kind == EnemyKind.GruzMother
             || kind == EnemyKind.Vengefly || kind == EnemyKind.Aspid || kind == EnemyKind.PrimalAspid
             || kind == EnemyKind.WingedSentry || kind == EnemyKind.Gruzzer || kind == EnemyKind.AspidMother
-            || kind == EnemyKind.Squit || kind == EnemyKind.Obble;
+            || kind == EnemyKind.Squit || kind == EnemyKind.Obble || kind == EnemyKind.Folly
+            || kind == EnemyKind.SoulTwister || kind == EnemyKind.VoltTwister;
 
         internal static string Name(EnemyKind kind)
         {
@@ -104,6 +113,14 @@ namespace Gauntlet.Mod
                 case EnemyKind.Loodle: return "Loodle";
                 case EnemyKind.SpinyHusk: return "Spiny Husk";
                 case EnemyKind.Hornhead: return "Husk Hornhead";
+                case EnemyKind.MossCharger: return "Moss Charger";
+                case EnemyKind.MassiveMossCharger: return "Massive Moss Charger";
+                case EnemyKind.BroodingMawlek: return "Brooding Mawlek";
+                case EnemyKind.SoulTwister: return "Soul Twister";
+                case EnemyKind.VoltTwister: return "Volt Twister";
+                case EnemyKind.Mistake: return "Mistake";
+                case EnemyKind.Folly: return "Folly";
+                case EnemyKind.GodTamerBeast: return "God Tamer’s Beast";
                 default: throw new ArgumentOutOfRangeException(nameof(kind));
             }
         }

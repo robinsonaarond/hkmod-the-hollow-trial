@@ -5,7 +5,7 @@ using System.Linq;
 namespace Gauntlet.Core
 {
     public enum RunPhase { Idle, Combat, ChoosingCard, Victory, Defeat, Abandoned }
-    public enum Upgrade { Nail, Soul, Spell, Recovery, Shell, LastStand, Mask, QuickSlash, Longnail, ShamanStone, SpellTwister, SoulCatcher, Grubsong, QuickFocus, SteadyBody, Focus, Dash, WallJump, DoubleJump, ShadowDash, SuperDash, AcidArmour, DreamNail, Fireball, Quake, Scream, Cyclone, DashSlash, GreatSlash, Strength, Joni, FragileHeart, MarkOfPride, Sprintmaster, Dashmaster, SharpShadow, NailmastersGlory, DreamWielder, SoulEater, DeepFocus, Thorns, DefenderCrest, Flukenest, HeavyBlow, Fury, BaldurShell, Hiveblood, Grubberfly, Weaversong, GlowingWomb, Grimmchild, Vessel, Kingsoul }
+    public enum Upgrade { Nail, Soul, Spell, Recovery, Shell, LastStand, Mask, QuickSlash, Longnail, ShamanStone, SpellTwister, SoulCatcher, Grubsong, QuickFocus, SteadyBody, Focus, Dash, WallJump, DoubleJump, ShadowDash, SuperDash, AcidArmour, DreamNail, Fireball, Quake, Scream, Cyclone, DashSlash, GreatSlash, Strength, Joni, FragileHeart, MarkOfPride, Sprintmaster, Dashmaster, SharpShadow, NailmastersGlory, DreamWielder, SoulEater, DeepFocus, Thorns, DefenderCrest, Flukenest, HeavyBlow, Fury, BaldurShell, Hiveblood, Grubberfly, Weaversong, GlowingWomb, Grimmchild, Vessel, Kingsoul, SummonDamage, SporeShroom }
 
     public sealed class Card
     {
@@ -75,17 +75,19 @@ namespace Gauntlet.Core
             new Card(Upgrade.SoulEater, "Soul Eater", "Gain much more Soul on nail hits.", 1, 21),
             new Card(Upgrade.DeepFocus, "Deep Focus", "Focus heals two masks, more slowly.", 1, 34),
             new Card(Upgrade.Thorns, "Thorns of Agony", "Retaliate when hurt. +10 thorn damage per extra rank.", 5, 12),
-            new Card(Upgrade.DefenderCrest, "Defender’s Crest", "Emit a damaging cloud.", 1, 10),
+            new Card(Upgrade.DefenderCrest, "Defender’s Crest", "Emit damaging dung clouds that last longer with each rank.", 3, 10),
             new Card(Upgrade.Flukenest, "Flukenest", "Replace projectile spells with flukes.", 1, 11),
             new Card(Upgrade.HeavyBlow, "Heavy Blow", "Increase nail knockback.", 1, 15),
             new Card(Upgrade.Fury, "Fury of the Fallen", "More nail damage at low health. Each rank raises the mask threshold.", 5, 6),
             new Card(Upgrade.BaldurShell, "Baldur Shell", "Protection while focusing; renews each wave.", 1, 5),
             new Card(Upgrade.Hiveblood, "Hiveblood", "Regenerate the most recently lost mask.", 1, 29),
             new Card(Upgrade.Grubberfly, "Grubberfly’s Elegy", "Nail beams at full health.", 1, 35),
-            new Card(Upgrade.Weaversong, "Weaversong", "Summon little weaver allies.", 1, 39),
-            new Card(Upgrade.GlowingWomb, "Glowing Womb", "Spend Soul to hatch attacking allies.", 1, 22),
-            new Card(Upgrade.Grimmchild, "Grimmchild", "Summon a fully grown companion.", 1, 40),
-            new Card(Upgrade.Kingsoul, "Kingsoul", "Generate Soul faster with each rank.", 3, 36)
+            new Card(Upgrade.Weaversong, "Weaversong", "Summon two more Weaverlings per rank, up to 11.", 4, 39),
+            new Card(Upgrade.GlowingWomb, "Glowing Womb", "Hatch allies faster. Rank 4 removes their Soul cost.", 4, 22),
+            new Card(Upgrade.Grimmchild, "Grimmchild", "Summon a fully grown companion and upgrade its fire rate.", 3, 40),
+            new Card(Upgrade.Kingsoul, "Kingsoul", "Generate Soul faster with each rank.", 3, 36),
+            new Card(Upgrade.SummonDamage, "Summon Damage", "+20% damage per rank for Grimmchild, hatchlings and Weaverlings.", 5),
+            new Card(Upgrade.SporeShroom, "Spore Shroom", "Focus healing releases a damaging spore cloud.", 3, 17)
         });
     }
 
@@ -94,7 +96,7 @@ namespace Gauntlet.Core
         public static IReadOnlyList<UpgradeBucket> All { get; } = Array.AsReadOnly(Cards.All.Select(card => new UpgradeBucket(card)).ToArray());
     }
 
-    public enum EnemyKind { Hornhead, Aspid, Hopper, GreatHopper, Crawlid, Vengefly, GruzMother, PrimalAspid, MantisWarrior, WingedSentry, HeavySentry, BrokenVessel, Gruzzer, WanderingHusk, LeapingHusk, HuskBully, HuskWarrior, AspidMother, HuskGuard, Baldur, LesserMawlek, Mosscreep, Mosskin, MossKnight, Squit, VolatileMosskin, Obble, MossyVagabond, HornetProtector, Loodle, SpinyHusk }
+    public enum EnemyKind { Hornhead, Aspid, Hopper, GreatHopper, Crawlid, Vengefly, GruzMother, PrimalAspid, MantisWarrior, WingedSentry, HeavySentry, BrokenVessel, Gruzzer, WanderingHusk, LeapingHusk, HuskBully, HuskWarrior, AspidMother, HuskGuard, Baldur, LesserMawlek, Mosscreep, Mosskin, MossKnight, Squit, VolatileMosskin, Obble, MossyVagabond, HornetProtector, Loodle, SpinyHusk, MossCharger, MassiveMossCharger, BroodingMawlek, SoulTwister, VoltTwister, Mistake, Folly, GodTamerBeast }
 
     public sealed class EncounterEnemy
     {
@@ -179,7 +181,6 @@ namespace Gauntlet.Core
         public int PendingRewards => pendingRewards;
         public bool CanCallNextWave => Phase == RunPhase.Combat && WaveIndex < waves.Count - 1;
         private readonly HashSet<int> disabledCharms = new HashSet<int>();
-        private readonly HashSet<Upgrade> lastOffer = new HashSet<Upgrade>();
         private readonly IReadOnlyList<Wave> waves;
         private uint randomState;
         private int hitCount;
@@ -207,7 +208,7 @@ namespace Gauntlet.Core
         public void Start(int seed)
         {
             if (IsActive) throw new InvalidOperationException("End the current run first.");
-            stacks.Clear(); disabledCharms.Clear(); lastOffer.Clear(); hitCount = 0; Seed = seed;
+            stacks.Clear(); disabledCharms.Clear(); hitCount = 0; Seed = seed;
             randomState = unchecked((uint)seed) ^ 0x9E3779B9u;
             if (randomState == 0) randomState = 1;
             WaveIndex = 0; Experience = 0; pendingRewards = 0; rewardLevel = 0;
@@ -279,29 +280,30 @@ namespace Gauntlet.Core
         }
 
         public IReadOnlyList<UpgradeBucket> EligibleBuckets => Array.AsReadOnly(RewardBuckets.All
-            .Where(bucket => bucket.HasNextRank(Stack(bucket.Id)) && CanOffer(bucket.Id)).ToArray());
+            .Where(bucket => bucket.HasNextRank(Stack(bucket.Id))).ToArray());
 
         private IReadOnlyList<Card> DraftCards()
         {
             if (rewardLevel == 2)
-                return Remember(new[] { Upgrade.Focus, Upgrade.Dash, Upgrade.Fireball }
-                    .Select(id => Cards.All.First(card => card.Id == id)).ToArray());
-            return Remember(DraftEligible(EligibleBuckets, lastOffer, Next));
-        }
-        private static Card[] DraftEligible(IEnumerable<UpgradeBucket> buckets, HashSet<Upgrade> lastOffer, Func<int, int> next)
-        {
-            var eligible = buckets.ToList();
-            var fresh = eligible.Where(bucket => !lastOffer.Contains(bucket.Id)).ToList();
-            var offer = new List<Card>();
-            while (offer.Count < 3 && eligible.Count > 0)
             {
-                // Equal probability per family. Avoid the preceding offer when
-                // possible; fall back only when the remaining pool is too small.
-                var pool = fresh.Count > 0 ? fresh : eligible;
-                var bucket = pool[next(pool.Count)];
-                offer.Add(bucket.Card); fresh.Remove(bucket); eligible.Remove(bucket);
+                var starters = new[] { Upgrade.Focus, Upgrade.Dash, Upgrade.Fireball }
+                    .Select(id => Cards.All.First(card => card.Id == id))
+                    .Where(card => Stack(card.Id) < card.MaxStacks).ToArray();
+                if (starters.Length > 0) return Array.AsReadOnly(starters);
             }
-            return offer.ToArray();
+            return Array.AsReadOnly(DraftEligible(EligibleBuckets, Next));
+        }
+        private static Card[] DraftEligible(IEnumerable<UpgradeBucket> buckets, Func<int, int> next)
+        {
+            var pool = buckets.ToList();
+            var offer = new Card[Math.Min(3, pool.Count)];
+            for (int slot = 0; slot < offer.Length; slot++)
+            {
+                int index = next(pool.Count);
+                offer[slot] = pool[index].Card;
+                pool.RemoveAt(index);
+            }
+            return offer;
         }
         public void PrepareShopOffer()
         {
@@ -309,7 +311,7 @@ namespace Gauntlet.Core
             // A stable draft per purchase. Opening the shop is free and does
             // not change the sequence of ordinary level-up offers.
             var random = new Random(unchecked(Seed * 397 ^ ShopCardsBought ^ 0x79B9));
-            ShopOffer = Array.AsReadOnly(DraftEligible(EligibleBuckets, new HashSet<Upgrade>(), random.Next));
+            ShopOffer = Array.AsReadOnly(DraftEligible(EligibleBuckets, random.Next));
         }
         public bool TryBuyShopCard(Upgrade? choice, int geo, out int charged)
         {
@@ -331,31 +333,19 @@ namespace Gauntlet.Core
             UsedShop = true;
             return true;
         }
-        private IReadOnlyList<Card> Remember(Card[] offer)
-        {
-            lastOffer.Clear();
-            foreach (var card in offer) lastOffer.Add(card.Id);
-            return Array.AsReadOnly(offer);
-        }
         public static bool IsAbility(Upgrade id) => id >= Upgrade.Focus && id <= Upgrade.GreatSlash;
-        private bool CanOffer(Upgrade id)
-        {
-            if (id == Upgrade.ShadowDash || id == Upgrade.Dashmaster || id == Upgrade.DashSlash) return Stack(Upgrade.Dash) > 0;
-            if (id == Upgrade.SharpShadow) return Stack(Upgrade.ShadowDash) > 0;
-            if (id == Upgrade.QuickFocus || id == Upgrade.DeepFocus || id == Upgrade.BaldurShell) return Stack(Upgrade.Focus) > 0 && !IsCharmEnabled(27);
-            if (id == Upgrade.NailmastersGlory) return Stack(Upgrade.Cyclone) + Stack(Upgrade.GreatSlash) + Stack(Upgrade.DashSlash) > 0;
-            if (id == Upgrade.DreamWielder) return Stack(Upgrade.DreamNail) > 0;
-            if (id == Upgrade.ShamanStone || id == Upgrade.SpellTwister || id == Upgrade.Flukenest || id == Upgrade.Spell)
-                return Stack(Upgrade.Fireball) + Stack(Upgrade.Quake) + Stack(Upgrade.Scream) > 0;
-            return true;
-        }
         // Explicit xorshift32 avoids depending on framework-specific Random behavior.
         private int Next(int exclusiveMax)
         {
-            randomState ^= randomState << 13;
-            randomState ^= randomState >> 17;
-            randomState ^= randomState << 5;
-            return (int)(randomState % (uint)exclusiveMax);
+            uint bound = (uint)exclusiveMax;
+            uint limit = uint.MaxValue - uint.MaxValue % bound;
+            do
+            {
+                randomState ^= randomState << 13;
+                randomState ^= randomState >> 17;
+                randomState ^= randomState << 5;
+            } while (randomState > limit);
+            return (int)(randomState % bound);
         }
 
         public void Choose(Upgrade id)
@@ -388,7 +378,7 @@ namespace Gauntlet.Core
         private void End(RunPhase phase)
         {
             Phase = phase; activeWaves.Clear(); pendingRewards = 0; TemporaryXpBonusPercent = PermanentXpBonusPercent = 0; Offer = Array.Empty<Card>();
-            stacks.Clear(); disabledCharms.Clear(); lastOffer.Clear(); hitCount = 0;
+            stacks.Clear(); disabledCharms.Clear(); hitCount = 0;
         }
 
         public int NailBonus(int health) => !IsActive ? 0 :

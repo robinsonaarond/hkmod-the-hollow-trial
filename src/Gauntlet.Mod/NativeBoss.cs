@@ -74,6 +74,26 @@ namespace Gauntlet.Mod
                         && !(a is SendEventByName send && (send.sendEvent.Value == "IK GATE OPEN" || send.sendEvent.Value == "STOP SPAWN"))).ToArray();
             return corpse;
         }
+        internal static GameObject PrepareArenaCorpse(GameObject boss)
+        {
+            var death = boss.GetComponent<EnemyDeathEffects>();
+            if (death == null) return null;
+            SuppressCompletion(boss);
+            death.PreInstantiate();
+            var corpse = Corpse.GetValue(death) as GameObject;
+            if (corpse == null) return null;
+            foreach (var fsm in corpse.GetComponentsInChildren<PlayMakerFSM>(true))
+            {
+                fsm.Fsm.InitData();
+                foreach (var state in fsm.FsmStates)
+                    state.Actions = state.Actions.Where(action => !(action is SetPlayerDataBool) && !(action is EndGGBossScene) &&
+                        !(action is TransitionToAudioSnapshot) && !(action is SendEventByName send &&
+                            (send.sendEvent.Value == "BOSS DEATH" || send.sendEvent.Value == "BG OPEN" || send.sendEvent.Value == "DREAM RETURN" ||
+                             send.sendEvent.Value == "BATTLE END" || send.sendEvent.Value == "LOBSTER KILLED" ||
+                             send.sendEvent.Value == "CROWD STILL" || send.sendEvent.Value == "MUSIC SILENT"))).ToArray();
+            }
+            return corpse;
+        }
         internal static GameObject PrepareHornetCorpse(GameObject boss, float left, float right)
         {
             SuppressCompletion(boss);

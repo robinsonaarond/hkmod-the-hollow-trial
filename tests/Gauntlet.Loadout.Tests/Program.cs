@@ -37,8 +37,11 @@ static class Program
         pd.royalCharmState = 4; pd.grimmChildLevel = 5; pd.brokenCharm_25 = true;
         var protectedNames = new[] { "hasDash", "canDash", "hasWalljump", "hasDoubleJump", "hasSuperDash", "hasShadowDash", "hasDreamNail", "hasDreamGate", "hasSpell", "hasNailArt", "hasCyclone", "fireballLevel", "quakeLevel", "screamLevel", "grimmChildLevel", "brokenCharm_25", "MPReserveMax", "MPReserveCap", "vesselFragments", "royalCharmState" };
         var originalAbilities = protectedNames.ToDictionary(name => name, name => typeof(PlayerData).GetField(name).GetValue(pd));
-        var run = new Run(Enumerable.Range(1, 250).Select(i =>
-            new Wave(i, "Reward fixture", Enumerable.Repeat(new EncounterEnemy(EnemyKind.BrokenVessel), 40).ToArray())));
+        int totalRanks = Cards.All.Sum(card => card.MaxStacks);
+        var fixtureEnemies = Enumerable.Repeat(new EncounterEnemy(EnemyKind.BrokenVessel), 40).ToArray();
+        int xpPerFixtureWave = fixtureEnemies.Sum(enemy => EnemyExperience.For(enemy.Kind));
+        int fixtureWaves = (int)(CharacterLevels.Threshold(totalRanks + 2) / xpPerFixtureWave) + 2;
+        var run = new Run(Enumerable.Range(1, fixtureWaves).Select(i => new Wave(i, "Reward fixture", fixtureEnemies)));
         run.Start(12);
         int shownHealth = -1, shownMax = -1;
         using (var loadout = new RunLoadout(() => { shownHealth = PlayerData.instance.health; shownMax = PlayerData.instance.maxHealth; }))
@@ -107,8 +110,9 @@ static class Program
             int clears = run.ClearedWaveCount;
             while (run.IsActive && run.ClearedWaveCount == clears)
             {
-                if (run.Phase == RunPhase.ChoosingCard) run.Choose(run.Offer[0].Id);
-                else Clear(run);
+                if (run.Phase == RunPhase.Combat) Clear(run);
+                else if (run.Offer.Count > 0) run.Choose(run.Offer[0].Id);
+                else run.Skip();
             }
             loadout.RepairFragileCharms(run);
             // Clear can pass multiple waves before the next level-up.
@@ -153,6 +157,10 @@ static class Program
             int spell = run.SpellBonus;
             pd.equippedCharm_19 = false; loadout.MenuCharmUpdate(run, () => HeroController.instance.CharmUpdate());
             Check(run.SpellBonus == spell - 10 * Math.Max(0, run.Stack(Upgrade.ShamanStone) - 1), "Disabled Shaman Stone retained bonus ranks");
+            pd.equippedCharm_10 = pd.equippedCharm_17 = false;
+            loadout.MenuCharmUpdate(run, () => HeroController.instance.CharmUpdate());
+            Check(!run.IsCharmEnabled(10) && !run.IsCharmEnabled(17) && pd.gotCharm_10 && pd.gotCharm_17,
+                "Unequipping the cloud charms should preserve ownership and disable their effects");
             Check(!run.SetCharmEnabled(24, true), "Menu enabled an unearned charm");
             var menuSave = ModHooks.Save();
             Check(menuSave.playerData.equippedCharms.SequenceEqual(new[] { 23, 32 }) && menuSave.playerData.gotCharm_32,

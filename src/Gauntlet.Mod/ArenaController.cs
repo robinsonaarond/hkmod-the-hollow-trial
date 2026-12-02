@@ -43,7 +43,8 @@ namespace Gauntlet.Mod
         private int shopSelection, difficulty;
         private string victoryReward;
         private bool gauntletSelected;
-        private int selected, nextSeed = 1;
+        private readonly System.Random rewardSeeds = new System.Random();
+        private int selected;
         private bool NativeInventoryOpen =>
             GameManager.instance?.inventoryFSM?.FsmVariables.FindFsmBool("Open")?.Value == true;
         private bool InventoryOpen => ownsRoom && Run.IsActive && NativeInventoryOpen;
@@ -70,6 +71,7 @@ namespace Gauntlet.Mod
         private readonly CardFreeze cardFreeze = new CardFreeze();
         private CombatCharmEffects combatCharms;
         private RankedUpgradeEffects rankedUpgrades;
+        private SummonEffects summonEffects;
         private readonly HashSet<ParticleSystemRenderer> hiddenCardParticles = new HashSet<ParticleSystemRenderer>();
         private readonly TrialHud hud = new TrialHud();
         private long spawnedToken = -1;
@@ -80,6 +82,7 @@ namespace Gauntlet.Mod
             public GameObject Object;
             public HealthManager Health;
             public GameObject Corpse;
+            public Transform[] DetachedChildren = Array.Empty<Transform>();
             public HealthManager.DeathEvent Callback;
             public bool Killed;
             public bool UsingVagabondFallback;
@@ -98,6 +101,7 @@ namespace Gauntlet.Mod
                 ownsRoom && Run.Phase == RunPhase.Combat && !InventoryOpen && Time.timeScale > 0f);
             rankedUpgrades = new RankedUpgradeEffects(Run, () =>
                 ownsRoom && Run.Phase == RunPhase.Combat && !InventoryOpen && !shopOpen && Time.timeScale > 0f);
+            summonEffects = new SummonEffects(Run);
             arrivalPuff = ArrivalMarker.Resolve(prefabs[EnemyKind.GruzMother]);
             ModHooks.BeforeSceneLoadHook += BeforeSceneLoad;
             UnitySceneManager.sceneLoaded += SceneLoaded;
@@ -215,7 +219,8 @@ namespace Gauntlet.Mod
             if (Input.GetKeyDown(KeyCode.F7)) { ReturnToHall(); return; }
             if (victory.Active)
             {
-                if (victory.Advance(Time.unscaledDeltaTime, !Ready, enemies.All(e => NativeBoss.DeathFinished(e.Corpse))))
+                if (victory.Advance(Time.unscaledDeltaTime, !Ready, enemies.All(e =>
+                        TrialEnemySetup.HasMixedWaveBossCorpse(e.Arrival.Definition.Kind) || NativeBoss.DeathFinished(e.Corpse))))
                 {
                     CleanupEnemies(); layouts?.Clear(); ClearBell(); shop.Dispose(); loadout.Restore();
                     message = "The Hollow Trial conquered. Press Confirm to return to the hall.";
@@ -357,7 +362,7 @@ namespace Gauntlet.Mod
             difficulty = Mathf.Clamp(BossSceneController.Instance != null ? BossSceneController.Instance.BossLevel : 0, 0, 2);
             victoryReward = "";
             shop.Place(slyTemplate, left, BellHeight);
-            reward.Cancel(); victory.Cancel(); CleanupEnemies(); ClearBell(); CreateBell(); Run.Start(nextSeed++); PrepareUi(); loadout.Begin(Run); spawnedToken = -1; resetAt = Time.time;
+            reward.Cancel(); victory.Cancel(); CleanupEnemies(); ClearBell(); CreateBell(); Run.Start(rewardSeeds.Next()); PrepareUi(); loadout.Begin(Run); spawnedToken = -1; resetAt = Time.time;
             cards.PrepareIcons(report);
             report?.Invoke("Run loadout applied: 5 masks, Old Nail, movement, jump and Mantis Claw; original profile protected from saves.");
         }
@@ -458,7 +463,9 @@ namespace Gauntlet.Mod
             var enemy = replacement ?? new Enemy();
             var kind = enemy.UsingVagabondFallback ? EnemyKind.MossKnight : definition.Kind;
             GameObject go;
-            if (kind == EnemyKind.MossyVagabond || kind == EnemyKind.HornetProtector || kind == EnemyKind.AspidMother)
+            if (kind == EnemyKind.MossyVagabond || kind == EnemyKind.HornetProtector || kind == EnemyKind.AspidMother ||
+                TrialEnemySetup.UsesMossyControl(kind) || TrialEnemySetup.UsesTwisterControl(kind) ||
+                kind == EnemyKind.BroodingMawlek || kind == EnemyKind.GodTamerBeast || kind == EnemyKind.Mistake || kind == EnemyKind.Folly)
             {
                 // Keep source-room startup logic from running during Instantiate,
                 // before the trial can configure these copies.
@@ -508,6 +515,8 @@ namespace Gauntlet.Mod
             {
                 var engagement = go.AddComponent<EnemyEngagement>();
                 engagement.Configure(this, kind, right - left);
+                if (TrialEnemySetup.HasMixedWaveBossCorpse(kind))
+                    enemy.Corpse = NativeBoss.PrepareArenaCorpse(go);
                 if (kind == EnemyKind.MossyVagabond)
                 {
                     report?.Invoke($"Vagabond room-deletion machines neutralized: {engagement.NeutralizedRoomMachines}; native combat retained.");
@@ -521,15 +530,35 @@ namespace Gauntlet.Mod
             var body = go.GetComponent<Rigidbody2D>();
             var solids = go.GetComponentsInChildren<BoxCollider2D>(true)
                 .Where(c => !c.isTrigger && c.attachedRigidbody == body).ToArray();
-            if (solids.Length == 0) throw new InvalidOperationException("Enemy has no solid body: " + definition.Kind);
-            var corners = solids.SelectMany(c => new[] {
+            var points = solids.SelectMany(c => new[] {
                 c.transform.TransformPoint(new Vector3(c.offset.x - c.size.x / 2, c.offset.y - c.size.y / 2, 0)),
                 c.transform.TransformPoint(new Vector3(c.offset.x + c.size.x / 2, c.offset.y - c.size.y / 2, 0)),
                 c.transform.TransformPoint(new Vector3(c.offset.x - c.size.x / 2, c.offset.y + c.size.y / 2, 0)),
-                c.transform.TransformPoint(new Vector3(c.offset.x + c.size.x / 2, c.offset.y + c.size.y / 2, 0)) }).ToArray();
+                c.transform.TransformPoint(new Vector3(c.offset.x + c.size.x / 2, c.offset.y + c.size.y / 2, 0)) });
+            if (kind == EnemyKind.MassiveMossCharger)
+            {
+                var polygon = go.GetComponent<PolygonCollider2D>();
+                points = polygon.points.Select(p => polygon.transform.TransformPoint(p + polygon.offset));
+            }
             var position = go.transform.position;
-            position.y = SpawnSafety.FitHeight(position.y, corners.Min(c => c.y), corners.Max(c => c.y), floor, ceiling.Top);
+            if (kind == EnemyKind.MossCharger && solids.Length == 0)
+            {
+                // Moss Charger's hidden sprite has no collider until it emerges.
+                // Its grass burst marks ground level in the native prefab.
+                position.y += floor - go.transform.Find("Grass Burst").position.y;
+            }
+            else
+            {
+                var geometry = points.ToArray();
+                if (geometry.Length == 0) throw new InvalidOperationException("Enemy has no solid body: " + definition.Kind);
+                position.y = SpawnSafety.FitHeight(position.y, geometry.Min(p => p.y), geometry.Max(p => p.y), floor, ceiling.Top);
+            }
             go.transform.position = position;
+            TrialEnemySetup.Configure(go, kind, left, right, floor, ceiling.Top);
+            if (TrialEnemySetup.UsesMossyControl(kind))
+                enemy.DetachedChildren = new[] { go.transform.Find("Attack Range"), go.transform.Find("Range Grass") };
+            else if (TrialEnemySetup.UsesTwisterControl(kind))
+                enemy.DetachedChildren = new[] { go.transform.Find("Roam Range"), go.transform.Find("Orb Spinner") };
             go.SetActive(true);
             if (replacement != null) StartCoroutine(PreserveRecoveredHealth(enemy.Health, enemy.Recovery.Health));
             Physics2D.SyncTransforms();
@@ -569,6 +598,7 @@ namespace Gauntlet.Mod
                     }
                 }
                 if (enemy.Health != null && enemy.Callback != null) enemy.Health.OnDeath -= enemy.Callback;
+                ClearDetachedChildren(enemy);
                 if (enemy.Object != null) { enemy.Object.SetActive(false); Destroy(enemy.Object); }
                 if (enemy.Corpse != null) Destroy(enemy.Corpse);
                 enemy.Corpse = null;
@@ -592,6 +622,7 @@ namespace Gauntlet.Mod
             var previousPhase = Run.Phase;
             int cleared = Run.ClearedWaveCount;
             if (!Run.EnemyKilled(token, index)) return;
+            ClearDetachedChildren(enemy);
             if (Run.Phase == RunPhase.ChoosingCard) UpdateCardFreeze();
             if (Run.ClearedWaveCount != cleared) loadout.RepairFragileCharms(Run);
             if (previousPhase != RunPhase.ChoosingCard && Run.Phase == RunPhase.ChoosingCard)
@@ -718,6 +749,7 @@ namespace Gauntlet.Mod
             foreach (var enemy in enemies)
             {
                 if (enemy.Health != null && enemy.Callback != null) enemy.Health.OnDeath -= enemy.Callback;
+                ClearDetachedChildren(enemy);
                 if (enemy.Corpse != null)
                 {
                     if (enemy.Corpse.activeInHierarchy) NativeBoss.StopDeathEffects();
@@ -726,6 +758,11 @@ namespace Gauntlet.Mod
                 if (enemy.Object != null) Destroy(enemy.Object);
             }
             enemies.Clear();
+        }
+        private void ClearDetachedChildren(Enemy enemy)
+        {
+            foreach (var child in enemy.DetachedChildren)
+                if (child != null && (enemy.Object == null || !child.IsChildOf(enemy.Object.transform))) Destroy(child.gameObject);
         }
         internal void Shutdown()
         {
@@ -739,7 +776,7 @@ namespace Gauntlet.Mod
             if (podium != null) { podium.Shutdown(); Destroy(podium); podium = null; }
             inventoryIdol?.Dispose();
             if (idolArt != null) Destroy(idolArt);
-            blueHealthHud.Restore(); combatCharms?.Dispose(); rankedUpgrades?.Dispose(); inventoryUi?.Dispose(); cards?.Dispose(); loadout?.Dispose(); layouts?.Dispose();
+            blueHealthHud.Restore(); combatCharms?.Dispose(); rankedUpgrades?.Dispose(); summonEffects?.Dispose(); inventoryUi?.Dispose(); cards?.Dispose(); loadout?.Dispose(); layouts?.Dispose();
         }
         private void OnDestroy() => Shutdown();
 

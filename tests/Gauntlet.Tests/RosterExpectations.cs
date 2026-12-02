@@ -34,19 +34,19 @@ internal static class RosterExpectations
         "GruzMother:3", // 25
         "Mosscreep:2,Mosskin:3", // 26
         "MossKnight:2,Squit:3", // 27
-        "VolatileMosskin:3,Obble:2,MossKnight:1", // 28
-        "MossyVagabond:2,MossKnight:1", // 29
+        "VolatileMosskin:3,Obble:2,MossKnight:1,MossCharger:2", // 28
+        "MossyVagabond:2,MossKnight:1,MassiveMossCharger:1", // 29
         "HornetProtector:1,VolatileMosskin:2", // 30
         "Loodle:2,Squit:4", // 31
-        "SpinyHusk:2,Mosskin:5", // 32
-        "MossKnight:2,SpinyHusk:3", // 33
-        "Loodle:3,SpinyHusk:2,VolatileMosskin:2", // 34
+        "SpinyHusk:2,Mosskin:5,BroodingMawlek:1", // 32
+        "MossKnight:2,SpinyHusk:3,SoulTwister:2", // 33
+        "Loodle:3,SpinyHusk:2,VolatileMosskin:2,VoltTwister:2", // 34
         "HornetProtector:1,MossKnight:2", // 35
-        "MantisWarrior:1,WingedSentry:1,HeavySentry:1,PrimalAspid:1,MantisWarrior:1,WingedSentry:1,HeavySentry:1,PrimalAspid:1", // 36
+        "MantisWarrior:1,WingedSentry:1,HeavySentry:1,PrimalAspid:1,MantisWarrior:1,WingedSentry:1,HeavySentry:1,PrimalAspid:1,Mistake:5,Folly:5", // 36
         "WingedSentry:1,PrimalAspid:1,WingedSentry:1,MantisWarrior:1,HeavySentry:1,WingedSentry:1,PrimalAspid:1,MantisWarrior:1", // 37
         "HeavySentry:1,MantisWarrior:1,HeavySentry:1,WingedSentry:1,PrimalAspid:1,HeavySentry:1,MantisWarrior:1,WingedSentry:1", // 38
         "GreatHopper:1,WingedSentry:1,PrimalAspid:1,HeavySentry:1,MantisWarrior:1,WingedSentry:1,PrimalAspid:1,HeavySentry:1", // 39
-        "GreatHopper:1,HeavySentry:1,GreatHopper:1,WingedSentry:1,PrimalAspid:1,HeavySentry:1,MantisWarrior:1,GreatHopper:1", // 40
+        "GreatHopper:1,HeavySentry:1,GreatHopper:1,WingedSentry:1,PrimalAspid:1,HeavySentry:1,MantisWarrior:1,GreatHopper:1,GodTamerBeast:1", // 40
         "HeavySentry:1,MantisWarrior:1,WingedSentry:1,PrimalAspid:1,HeavySentry:1,MantisWarrior:1,WingedSentry:1,PrimalAspid:1,HeavySentry:1", // 41
         "WingedSentry:1,PrimalAspid:1,MantisWarrior:1,WingedSentry:1,HeavySentry:1,PrimalAspid:1,WingedSentry:1,MantisWarrior:1,HeavySentry:1", // 42
         "HeavySentry:1,GreatHopper:1,WingedSentry:1,MantisWarrior:1,PrimalAspid:1,HeavySentry:1,WingedSentry:1,GreatHopper:1,MantisWarrior:1", // 43

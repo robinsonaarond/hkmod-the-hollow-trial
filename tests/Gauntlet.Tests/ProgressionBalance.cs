@@ -11,15 +11,29 @@ internal static class ProgressionBalance
         Simulate("Spells + Soul", new[] { Upgrade.Spell, Upgrade.Soul, Upgrade.ShamanStone, Upgrade.SpellTwister, Upgrade.QuickFocus, Upgrade.Recovery, Upgrade.Mask, Upgrade.Shell, Upgrade.Nail, Upgrade.SoulCatcher, Upgrade.Grubsong, Upgrade.QuickSlash, Upgrade.Longnail, Upgrade.SteadyBody, Upgrade.LastStand }, check);
         // With the same eligibility, a one-rank bucket and an eight-rank bucket
         // should have comparable offer frequency. No rank is an extra lottery entry.
-        int ore = 0, hive = 0;
+        int ore = 0, hive = 0, consecutive = 0, spellDrafts = 0;
+        var spells = new HashSet<Upgrade>
+        {
+            Upgrade.Fireball, Upgrade.Quake, Upgrade.Scream, Upgrade.Spell,
+            Upgrade.ShamanStone, Upgrade.SpellTwister, Upgrade.Flukenest
+        };
         for (int seed = 0; seed < 10000; seed++)
         {
-            var run = new Run(); run.Start(seed); Clear(run); run.Choose(Upgrade.Focus); Clear(run);
+            var run = new Run(); run.Start(seed); Clear(run); run.Skip(); Clear(run);
+            var fireball = new Run(); fireball.Start(seed); Clear(fireball); fireball.Choose(Upgrade.Fireball); Clear(fireball);
+            check(run.Offer.Select(c => c.Id).SequenceEqual(fireball.Offer.Select(c => c.Id)),
+                "Selecting Fireball changed the next random offer while its rank was still available");
             if (run.Offer.Any(c => c.Id == Upgrade.Nail)) ore++;
             if (run.Offer.Any(c => c.Id == Upgrade.Hiveblood)) hive++;
+            if (run.Offer.All(c => spells.Contains(c.Id))) spellDrafts++;
+            var previous = run.Offer;
+            run.Skip(); Clear(run);
+            if (run.Offer.Any(c => previous.Contains(c))) consecutive++;
         }
         Console.WriteLine($"BUCKET FREQUENCY at level 3, 10,000 seeds: Pale Ore {ore}; Hiveblood {hive}.");
         check(Math.Abs(ore - hive) < 150 && ore > 500 && hive > 500, "Rank count is biasing family frequency");
+        check(spellDrafts > 0, "A single draft must be able to offer three spell cards");
+        check(consecutive > 0, "A previous offer must not put an uncapped card on cooldown");
     }
     private sealed class KillCursor { public long Token = -1; public int Index; }
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Run, KillCursor> cursors = new System.Runtime.CompilerServices.ConditionalWeakTable<Run, KillCursor>();
@@ -40,16 +54,12 @@ internal static class ProgressionBalance
         for (int seed = 0; seed < seeds; seed++)
         {
             var run = new Run(); run.Start(seed);
-            var previous = new HashSet<Upgrade>();
             int drafts = 0;
             while (drafts < 25)
             {
-                int fresh = run.EligibleBuckets.Count(bucket => !previous.Contains(bucket.Id));
                 Clear(run);
                 check(run.Phase == RunPhase.ChoosingCard && run.Offer.Count == 3, "Full-length run lost a reward choice");
                 check(run.Offer.Select(card => card.Id).Distinct().Count() == 3 && run.Offer.All(card => run.Stack(card.Id) < card.MaxStacks), "Draft contains duplicate or capped buckets");
-                if (fresh >= 3 && drafts > 0) check(run.Offer.All(card => !previous.Contains(card.Id)), "A bucket repeated in consecutive offers despite alternatives");
-                previous = new HashSet<Upgrade>(run.Offer.Select(c => c.Id));
                 var essentials = name.StartsWith("Spells") ? new[] { Upgrade.Fireball, Upgrade.Focus, Upgrade.Dash } : new[] { Upgrade.Focus, Upgrade.Dash };
                 var essential = run.Offer.FirstOrDefault(card => essentials.Contains(card.Id) && run.Stack(card.Id) == 0);
                 var choice = essential ?? run.Offer.OrderBy(card => Array.IndexOf(priority, card.Id) < 0 ? 1000 : Array.IndexOf(priority, card.Id)).First();

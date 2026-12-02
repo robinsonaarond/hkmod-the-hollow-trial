@@ -90,16 +90,14 @@ multiplier or conversion of regular Aspids into Primals.
 **Enemy HP is preserved from each native prefab**, with no escalating health
 multipliers. More enemies and mixed formations supply the later pressure.
 
-At level 2, the first offer is always **Focus / Mothwing Cloak / Vengeful Spirit**.
-Later offers draw **three distinct, equally likely upgrade-family buckets**.
+The level-2 starter offer is **Focus / Mothwing Cloak / Vengeful Spirit**.
+Later offers draw **three distinct cards from one pool of uncapped upgrades**.
 Pale Ore’s eight ranks share one bucket; Hiveblood’s single rank has one bucket
 as well. Only the next available rank of a drawn family can be selected.
 
-There is **no guaranteed stat slot and no bonus weight for investing in a card**.
-The previous offer’s families sit out the next offer while enough alternatives
-remain. Locked prerequisites and capped families leave the eligible pool. This
-makes nail/spell damage accumulation rarer and encourages a broader build.
-See [reward simulations](docs/progression-balance.md) for measured progression.
+Each card slot draws uniformly from the same pool. An upgrade can appear in
+consecutive offers, and a single offer can contain three spell cards. Cards can
+appear before their associated ability is unlocked. Sly draws from the same pool.
 
 ## Arena ceiling and stage
 
@@ -159,9 +157,9 @@ death. Duplicate/stale callbacks and cleanup grant nothing. XP resets on a new
 run. The character starts at level 1. Advancing from level L costs 10 × L XP
 plus 5 × max(0, L − 11)². Each level grants one upgrade choice.
 
-With no XP bonuses, the roster yields **9,990 XP**, **level 27**, and **26
-card choices** from 295 roster kills. The first five waves reach level 8.
-The final level-ups fall on waves **38, 41, 44, and 47**. XP and levels
+With no XP bonuses, the roster yields **10,915 XP**, **level 27**, and **26
+card choices** from 314 roster kills. The first five waves reach level 8.
+The last four level-ups fall on waves **37, 39, 42, and 45**. XP and levels
 are awarded from kills using current bonuses. See [the level balance
 record](docs/experience-levels.md).
 
@@ -207,10 +205,18 @@ repair at each wave clear. Joni refills at five-wave milestones.
 | Hornet Protector | 200 |
 | Loodle | 25 |
 | Spiny Husk | 25 |
+| Moss Charger | 35 |
+| Massive Moss Charger | 100 |
+| Brooding Mawlek | 175 |
+| Soul Twister | 45 |
+| Volt Twister | 45 |
+| Mistake | 15 |
+| Folly | 20 |
+| God Tamer’s Beast | 225 |
 
 ## Cards and loadout
 
-The pool has **112 ranks across 52 upgrade families, including 31 charm
+The pool has **125 ranks across 53 upgrade families, including 31 charm
 boons**. Charms activate without a notch cost and show native charm icons.
 
 | Upgrade | Effect and cap |
@@ -228,6 +234,12 @@ boons**. Charms activate without a notch cost and show native charm icons.
 | Fragile Heart | Two extra masks. Breaks on health loss, removing their capacity; wave clear repairs it and restores those two masks. |
 | Joni’s Blessing | Initial native blue-mask conversion, then replenishment after 5, 10, 15, … total cleared waves. Bell calls, card choices, ordinary wave clears and inventory redraws preserve remaining HP. Focus and Respite healing are disabled. |
 | Kingsoul | Three ranks. Regenerates Soul at 1×, 2×, and 3× the normal Kingsoul rate. |
+| Summon Damage | Five ranks. Each rank adds 20 percentage points to damage from hatchlings, Weaverlings, and Grimmchild, up to +100%. |
+| Glowing Womb | Four ranks. Hatch rate rises from 1× to 2× to 3×. At rank 4, hatchlings cost zero Soul. |
+| Weaversong | Four ranks. Summons 5, 7, 9, or 11 Weaverlings. |
+| Grimmchild | Three ranks. A fully grown Grimmchild fires at 1×, 2×, or 3× its normal rate. |
+| Spore Shroom | Three ranks. Focus healing releases a damaging cloud at 1×, 1.5×, or 2× its normal radius. |
+| Defender’s Crest | Three ranks. Its passive clouds and its combined Focus cloud with Spore Shroom last 1×, 1.5×, or 2× as long. |
 | Isma’s Tear | Three ranks. Grants acid immunity at rank 1 and gives a 35%, 70%, or 100% chance per contact to evade Aspid shots and Lesser Mawlek globs or puddles. |
 | Crystal Heart | Three ranks. Charges in 70%, 45%, or 20% of the normal time. Damage scales from approximately one-third to two-thirds to the full damage of a regular nail hit. |
 | Sprintmaster | Four ranks. Native charm speed at rank 1, then +20%, +40%, and +60% ground speed relative to rank 1. |

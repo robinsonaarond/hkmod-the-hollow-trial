@@ -1,9 +1,7 @@
-# Wave roster — 0.15.3
+# Wave roster
 
-Waves 1–35 use the requested counts, in the listed group order. No reinforcement
-multiplier or automatic Primal Aspid substitutions are applied. Waves 36–47
-retain their previous titles, enemies and arrival order, including the two
-Broken Vessels at wave 47. There are 295 roster enemies over the full run.
+The 47-wave trial contains 314 roster enemies. Each row lists groups in their
+arrival order. The finale contains two Broken Vessels.
 
 Names are normalized to the game's journal: “Vengfly” → Vengefly, “Horned Husk”
 → Husk Hornhead, “Squint” → Squit, and “Protector Hornet” → Hornet Protector
@@ -38,14 +36,16 @@ Names are normalized to the game's journal: “Vengfly” → Vengefly, “Horne
 | 25 | The Mothers' Court | 3× Gruz Mother |
 | 26 | Into the Overgrowth | 2× Mosscreep, 3× Mosskin |
 | 27 | The Verdant Watch | 2× Moss Knight, 3× Squit |
-| 28 | Seeds of Ruin | 3× Volatile Mosskin, 2× Obble, 1× Moss Knight |
-| 29 | Pilgrims of the Green | 2× Mossy Vagabond, 1× Moss Knight |
+| 28 | Seeds of Ruin | 3× Volatile Mosskin, 2× Obble, 1× Moss Knight, 2× Moss Charger |
+| 29 | Pilgrims of the Green | 2× Mossy Vagabond, 1× Moss Knight, 1× Massive Moss Charger |
 | 30 | Needle in the Thicket | 1× Hornet Protector, 2× Volatile Mosskin |
 | 31 | Wildwood Skirmish | 2× Loodle, 4× Squit |
-| 32 | The Bramble March | 2× Spiny Husk, 5× Mosskin |
-| 33 | Thornbound Knights | 2× Moss Knight, 3× Spiny Husk |
-| 34 | The Seething Grove | 3× Loodle, 2× Spiny Husk, 2× Volatile Mosskin |
+| 32 | The Bramble March | 2× Spiny Husk, 5× Mosskin, 1× Brooding Mawlek |
+| 33 | Thornbound Knights | 2× Moss Knight, 3× Spiny Husk, 2× Soul Twister |
+| 34 | The Seething Grove | 3× Loodle, 2× Spiny Husk, 2× Volatile Mosskin, 2× Volt Twister |
 | 35 | The Protector's Guard | 1× Hornet Protector, 2× Moss Knight |
+| 36 | No Safe Quarter | 2 groups of Mantis Warrior, Winged Sentry, Heavy Sentry and Primal Aspid, then 5× Mistake, 5× Folly |
+| 40 | The Crushing Gate | Great Hopper, Heavy Sentry, Great Hopper, Winged Sentry, Primal Aspid, Heavy Sentry, Mantis Warrior, Great Hopper, God Tamer’s Beast |
 
 ## Native behavior and arena integration
 
@@ -84,9 +84,9 @@ native; the trial extends awareness rather than attack range.
 
 ## Verified preload paths
 
-These paths were read from the installed 1.5.78.11833 scene assets. Each selected
-object was verified to have a HealthManager and a solid box collider. Journal
-names were checked against the installed English localization resource.
+These paths were read from the installed 1.5.78.11833 scene assets. Moss Charger
+uses animated collision geometry when it emerges. Journal names were checked
+against the installed English localization resource.
 
 | Enemy | Scene | Object path |
 | --- | --- | --- |
@@ -109,6 +109,14 @@ names were checked against the installed English localization resource.
 | Hornet Protector | `GG_Hornet_1` | `Boss Holder/Hornet Boss 1` |
 | Loodle | `Fungus1_23` | `Grass Hopper` |
 | Spiny Husk | `Fungus3_22` | `Garden Zombie (2)` |
+| Moss Charger | `Fungus1_21` | `Moss Charger` |
+| Massive Moss Charger | `GG_Mega_Moss_Charger` | `Mega Moss Charger` |
+| Brooding Mawlek | `GG_Brooding_Mawlek` | `Battle Scene/Mawlek Body` |
+| Soul Twister | `Ruins1_23` | `Mage` |
+| Volt Twister | `Room_Colosseum_Gold` | `Colosseum Manager/Waves/Wave 47/Electric Mage New` |
+| Mistake | `Ruins1_23` | `Mage Blob 1` |
+| Folly | `Ruins1_32` | `Mage Balloon` |
+| God Tamer’s Beast | `GG_God_Tamer` | `Entry Object/Lobster` |
 
 ## Validation limits
 

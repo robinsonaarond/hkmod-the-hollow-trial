@@ -4,11 +4,10 @@ Level 1 starts at 0 XP. Each level advance costs
 `10 * currentLevel + 5 * max(0, currentLevel - 11)^2` XP. The threshold
 for a level is the sum of the preceding advances.
 
-The roster awards **9,990 XP** from **295 roster kills**, ending at
-**level 27** with **26 card choices** without XP bonuses. The finale awards one
-choice every three waves from wave 38 through wave 47. With every offer
-skipped and zero bells or shop purchases, the run ends at **level 32**
-with **21,814 XP**.
+The roster awards **10,915 XP** from **314 roster kills**, ending at
+**level 27** with **26 card choices** without XP bonuses. The last four
+choices land on waves 37, 39, 42, and 45. With every offer skipped and zero
+bells or shop purchases, the run ends at **level 33** with **24,224 XP**.
 
 | Cleared wave | Level | Total XP | Cost from current level to next |
 | ---: | ---: | ---: | ---: |
@@ -18,12 +17,12 @@ with **21,814 XP**.
 | 15 | 16 | 1510 | 285 |
 | 20 | 18 | 2155 | 425 |
 | 25 | 20 | 3320 | 605 |
-| 30 | 21 | 4050 | 710 |
-| 35 | 22 | 4925 | 825 |
-| 38 | 24 | 6015 | 1085 |
-| 41 | 25 | 7235 | 1230 |
-| 44 | 26 | 8525 | 1385 |
-| 47 | 27 | 9990 | 1550 |
+| 30 | 21 | 4220 | 710 |
+| 35 | 23 | 5450 | 950 |
+| 38 | 24 | 6715 | 1085 |
+| 41 | 25 | 8160 | 1230 |
+| 44 | 26 | 9450 | 1385 |
+| 47 | 27 | 10915 | 1550 |
 
 The cost column is the entire level's cost, before subtracting XP already earned
 within the current level. HUD XP remains the cumulative total.

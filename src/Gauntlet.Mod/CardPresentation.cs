@@ -124,6 +124,22 @@ namespace Gauntlet.Mod
                     return "Hold Attack to swing repeatedly.";
                 case Upgrade.Kingsoul:
                     return rank == 1 ? "Generate Soul over time." : $"Generate Soul at {rank}× the normal Kingsoul rate.";
+                case Upgrade.SummonDamage:
+                    return $"Your summons deal +{UpgradeEffects.SummonDamagePercent(rank)}% damage.";
+                case Upgrade.Weaversong:
+                    return $"Summon {UpgradeEffects.WeaverlingCount(rank)} Weaverlings.";
+                case Upgrade.GlowingWomb when rank == 1:
+                    return "Spend Soul to hatch attacking allies.";
+                case Upgrade.GlowingWomb when UpgradeEffects.FreeHatchlings(rank):
+                    return $"Hatch allies at {UpgradeEffects.HatchRate(rank)}× speed with no Soul cost.";
+                case Upgrade.GlowingWomb:
+                    return $"Hatch allies at {UpgradeEffects.HatchRate(rank)}× the normal rate.";
+                case Upgrade.Grimmchild:
+                    return rank == 1 ? "Summon a fully grown Grimmchild." : $"Grimmchild fires at {UpgradeEffects.GrimmchildFireRate(rank)}× the normal rate.";
+                case Upgrade.SporeShroom when rank > 1:
+                    return $"Focus healing releases a spore cloud with {UpgradeEffects.CloudRankMultiplier(rank):0.#}× its normal radius.";
+                case Upgrade.DefenderCrest when rank > 1:
+                    return $"Dung clouds last {UpgradeEffects.CloudRankMultiplier(rank):0.#}× as long.";
                 case Upgrade.Fury:
                     return rank == 1 ? "Deal more nail damage at one mask." : $"Deal more nail damage at {rank} masks or fewer.";
                 case Upgrade.AcidArmour:

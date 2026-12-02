@@ -23,6 +23,13 @@ namespace Gauntlet.Core
         public static float SharpShadowDistanceMultiplier(int rank) => 1f + 0.15f * rank;
         public static float SharpShadowDamageMultiplier(int rank) => 1f + 0.25f * rank;
 
+        public static int SummonDamagePercent(int rank) => 20 * rank;
+        public static int HatchRate(int rank) => Math.Max(1, Math.Min(rank, 3));
+        public static bool FreeHatchlings(int rank) => rank >= 4;
+        public static int WeaverlingCount(int rank) => 3 + 2 * rank;
+        public static int GrimmchildFireRate(int rank) => Math.Max(1, rank);
+        public static float CloudRankMultiplier(int rank) => 1f + 0.5f * Math.Max(0, rank - 1);
+
         public static float ShadeRecharge(float nativeSeconds, int rank) => rank switch
         {
             2 => nativeSeconds * 0.60f,

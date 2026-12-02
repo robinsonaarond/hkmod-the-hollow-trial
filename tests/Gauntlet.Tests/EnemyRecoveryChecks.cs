@@ -20,12 +20,13 @@ internal static class EnemyRecoveryChecks
             "Repeated disappearance can create an infinite respawn loop");
 
         var run = new Run(new[] { TrialWaves.Create()[28] }); run.Start(1);
+        int rosterSize = run.CurrentWave.EnemyCount;
         long token = run.WaveToken;
         var slot = new EnemyRecovery(25);
         slot.Observe(false, 0, 0.5f);
-        check(run.Experience == 0 && run.EnemiesRemaining == 3 && run.WaveToken == token,
+        check(run.Experience == 0 && run.EnemiesRemaining == rosterSize && run.WaveToken == token,
             "Disappearance must not grant a kill, XP, or a new wave token");
-        check(run.EnemyKilled(token, 0) && !run.EnemyKilled(token, 0) && run.EnemiesRemaining == 2,
+        check(run.EnemyKilled(token, 0) && !run.EnemyKilled(token, 0) && run.EnemiesRemaining == rosterSize - 1,
             "Replacement's original roster slot must award only one kill");
         var guards = TrialWaves.Create().Where(w => w.Enemies.Any(e => e.Kind == EnemyKind.HuskGuard)).ToArray();
         check(guards.Select(w => w.Number).SequenceEqual(new[] { 10, 11, 15, 20 })

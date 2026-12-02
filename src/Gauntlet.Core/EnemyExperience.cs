@@ -39,6 +39,14 @@ namespace Gauntlet.Core
                 case EnemyKind.HornetProtector: return 200;
                 case EnemyKind.Loodle: return 25;
                 case EnemyKind.SpinyHusk: return 25;
+                case EnemyKind.MossCharger: return 35;
+                case EnemyKind.MassiveMossCharger: return 100;
+                case EnemyKind.BroodingMawlek: return 175;
+                case EnemyKind.SoulTwister: return 45;
+                case EnemyKind.VoltTwister: return 45;
+                case EnemyKind.Mistake: return 15;
+                case EnemyKind.Folly: return 20;
+                case EnemyKind.GodTamerBeast: return 225;
                 default: throw new ArgumentOutOfRangeException(nameof(kind));
             }
         }

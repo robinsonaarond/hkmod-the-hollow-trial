@@ -118,6 +118,18 @@ internal static class RosterAdapterChecks
         check(corpse.transform.position.x < 3 && corpse.Destroyed && NativeBoss.DeathFinished(corpse),
             "Hornet left a corpse or failed to exit beyond the arena wall");
 
+        var beast = new GameObject("God Tamer's Beast").AddComponent<EnemyDeathEffects>();
+        beast.SetCorpseTemplate("Death", new FsmState { Name = "Blow", Actions = new FsmStateAction[]
+        {
+            animation, new EndGGBossScene(), new SetPlayerDataBool(), new TransitionToAudioSnapshot(),
+            new SendEventByName { sendEvent = new FsmString { Value = "BATTLE END" } },
+            new SendEventByName { sendEvent = new FsmString { Value = "LOBSTER KILLED" } }
+        } });
+        var beastCorpse = NativeBoss.PrepareArenaCorpse(beast.gameObject);
+        check(beast.Broadcast == "" && beast.PrefabInitActions == 6 &&
+            beastCorpse.GetComponent<PlayMakerFSM>().FsmStates[0].Actions.SequenceEqual(new[] { animation }),
+            "A mixed-wave boss corpse can send room events, alter the save, or end the trial");
+
         var mother = new GameObject("Mother"); var motherHp = mother.AddComponent<HealthManager>();
         mother.transform.position = new Vector3(8, 33);
         var hatch = mother.AddComponent<PlayMakerFSM>(); hatch.FsmName = "Hatcher";
